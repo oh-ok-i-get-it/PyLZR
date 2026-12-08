@@ -2,33 +2,40 @@
 
 ## Current state
 
-Branch `hayden/components-pt3`. Tasks 1–5 are committed (Task 5 as `211618f`), and the audit with its tracking table
-as `ffc3c35`. Baseline: `pytest -q` 1391 passed (13 Nov 2026, 14.0 s).
+Branch `hayden/components-pt3`. Tasks 1–5 are committed (Task 5 as `211618f`), the audit as `ffc3c35`, and the audit
+decisions plus the Task 6 plan as `6f7ab48` (the two docs changes this file earlier called "not committed" are both in
+that commit).
 
-Latest change (docs only, **not committed**): every audit item now has a decision; no row in `docs/AUDIT.md` says
-"undecided".
-- P4 (audio stall) and P6 (no input device) adopted into D2.5 as PLAN.md Tasks 6 and 7, both [careful]. Their design
-  is in `docs/design/safety-phase.md` (scope, interfaces, threading, failure modes, migration steps 6–7, tests, Q15–Q20).
-  `d4-dynamic-sound-mode.md` Q4 answered (P4 is earlier, in D2.5; D4 moves its check onto the worker);
-  `app-object.md`'s P6 row updated.
-- P8 folded into D4 with I1; I8 (benchmarks) is D4's first step, before I1 and I7; I5 is component 11 part 1; I10
-  folds into I3 (`app-object.md` migration step 2).
-- `ROADMAP.md` "Folded into other work": I6 and I9 (component 11 part 1, next to I5), P11 (D3 prep 2), P10 (with D5),
-  P13 (decided after component 11, removed in component 12).
-- **Task 6 is planned, not built:** `docs/plans/task-6-audio-stall.md`. No code changed.
+**Task 6 (P4, audio stall) is built, not committed.** Suite: 1428 passed (1391 + 37, as planned).
 
-Second docs change (13 Nov, after review of the Task 6 plan), also **not committed**. Note: the change above isn't in
-git either (`git log` still ends at `ffc3c35`, and its files show as modified), so one commit covers both.
-- SPACE: sound mode already sends SPACE as its normal quiet cue, and the stall uses that path. New rule, design Q21
-  (an assumption, to review): no automatic SPACE (sound mode's quiet cue, the emergency stop) when SPACE is already
-  the last note sent on the MIDI port. `MIDIOutput` records the last Note ON under its send lock; Control Mode to
-  MIDI forgets it, like the arm. Plan §2, tests #13–#17 and #31–#35.
-- Visibility: the stall warning and the recovery line go to the in-app console (the `pylzr` logger, default level
-  Info, warning icon) and say what happened and what to do. Plan §3.2, test #29.
-- Q15, Q16, Q18, Q19, Q20 recorded as decided; Q17 decided for now, with "reopen the input automatically after a
-  stall" under a new "Later improvements" section in `safety-phase.md`. `d3-scenes.md` Q6: what a stall does in DMX
-  mode once scenes drive the laser.
-- Expected suite after Task 6: 1428 (37 new test ids).
+What changed (Task 6), as in `docs/plans/task-6-audio-stall.md` §3:
+- New `src/pylzr/audio/stall.py` (`StallWatch`, `StallEvent`), exported from `pylzr.audio`.
+- `engine.py`: `STALL_TIMEOUT_S = 2.0`, `STALL_CHECK_MS = 250`; chunks stamped on PortAudio's callback thread
+  (`_on_audio_chunk`); a 250 ms check timer from `start()` to `stop()`; on a stall: analyzer reset, `_last_averages`
+  dropped, `go_quiet()` with sound mode on, `audio_status_changed(False, 'No audio')`, one WARNING; on recovery one
+  INFO and `(True, <device>)`; start, switch and rescan restart the wait; `set_sound_mode(True)` during a stall sends
+  the quiet cue.
+- `sound_mode.py`: `go_quiet()`; the SPACE cue goes out with `skip_if_last=True` (ASSUMPTION(Q21)).
+- `midi_output.py`: `last_note` / `forget_last_note()`, reset on close/open; `press_note(…, skip_if_last=)` checks and
+  sends under the send lock; `panic(note)` skips a repeat of the last note and returns False (the arm stays set).
+- `skip_if_last` keyword on `NoteOutput`, `OutputSwitch`, `DMXOutput` (ignored there). `analyzer._reset` → `reset`.
+- `main_window.py`: `audio_status_changed` → the Settings Audio In dot; `forget_last_note()` next to `_rearm_space()`
+  when Control Mode switches to MIDI; docstring.
+- Tests: autouse `_no_audio_stalls` (conftest); `FakeClock`, `watch_with`, `stall` (helpers); `tests/test_stall.py`
+  and new sections in the sound-mode, analyzer, MIDI, switch, engine, window, DMX-window and safety tests.
+- `README.md` ("New audio inputs"), `PLAN.md` (Task 6 DONE), `docs/AUDIT.md` (P4 row, D2.5 row). The design doc
+  needed no change.
+
+Results (Task 6):
+- `pytest -q`: 1428 passed, three runs in a row (11.86 s, 11.92 s, 12.00 s). `ruff check .`: clean. `tests/golden/`
+  unchanged; `test_pipeline_golden.py` passes unchanged.
+- Between step 5 and step 9 of the checklist exactly the two Task 3 tests the plan predicted failed, and passed again
+  once the window forgets the last note on Control Mode.
+- The real-timer test (#26) and the two-thread SPACE test (#16): 20 runs each, all passed.
+- Added time: the new tests' calls total 0.79 s (`--durations=0`), the slowest the real-timer test.
+- Regression table (plan §8): all 16 rows checked by a script that breaks each guard, runs its tests and restores the
+  file; every guard's tests failed, and `git diff --stat` was identical before and after.
+- Manual checks (plan §8, 1–5) **not run**: they need the microphone, SoundSwitch and the laser.
 
 What changed (Task 5):
 - `engine.py` `_process_chunk`: gain, then `_process_audio.emit` (queues the FFT), then level, then `waveform_ready`.
@@ -72,8 +79,8 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 6 plan (`docs/plans/task-6-audio-stall.md`), in particular its assumptions Q15–Q19 (below), then
-build it. Then plan and build Task 7 (P6). Per "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
+Review Task 6 (built, not committed), in particular ASSUMPTION(Q21) and the deviations 15–17 below. Then plan Task 7
+(P6, start without an input device: `docs/plans/task-7-no-input-device.md`) and build it. Per "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
 the Gruolin is lit; pull the node's cable, then plug it back; note what the CR011R does without DMX (hold or dark) and
 record it in the README's DMX section. (2) Then the D2 remainder (component 11 starting with I5, then 12), then the D3
 prep refactors, in the order in `ROADMAP.md`.
@@ -107,10 +114,19 @@ prep refactors, in the order in `ROADMAP.md`.
     values are unchanged (the golden test confirms).
 11. Task 5: the ordering test pairs `modes_updated` with the window's last `spectrum_ready`, since `modes_updated` only
     fires once per window; the plan's "for each frame" holds for the frames that produce a cue.
-12. **Task 6, to confirm: ASSUMPTION(Q21)**, the SPACE rule above (plan §2). It changes Task 3 code (`MIDIOutput.panic`
+12. **Task 6, to confirm: ASSUMPTION(Q21)**: no automatic SPACE (sound mode's quiet cue, the emergency stop) when SPACE is
+    already the last note sent on the MIDI port (plan §2). It changes Task 3 code (`MIDIOutput.panic`
     skips a repeat SPACE; `_on_control_mode_changed` forgets the last note) and one sound-mode behaviour: turning sound
     mode off and on in quiet music no longer resends SPACE when SPACE was the last note sent. Q15–Q20 are decided.
 13. **"When" for the folded-in items was my choice** (the decision was only "fold in"): I6 and I9 with component 11
     part 1, P11 with D3 prep 2, P10 with D5, P13's removals in component 12.
 14. HANDOFF previously said Task 5 was "implemented, not committed"; it was committed as `211618f`. The old Task 5
     notes below are kept for reference.
+15. **Task 6, test #24 differs from the plan:** the plan advanced the fake clock 1.9 s and then 1.9 s with one check
+    at the end. That check is late (3.8 s > 2 s since the previous one), so it restarts the wait and would pass even
+    with the stamp in the wrong place. The test checks every 0.25 s instead, like the timer, and then does fail with
+    the stamp moved to `_process_chunk` (regression table).
+16. Task 6, test #11 covers both dual-mode states in one test id (the plan's count of 37 assumes one), and test #13
+    closes its port at the end: otherwise its last Note OFF, still pending, lands in the next test's MIDI log.
+17. Task 6: new test sections were appended at the end of each test file rather than at the line numbers the plan
+    gave. `stall.py` and `test_stall.py` use CRLF like the rest of the working tree.

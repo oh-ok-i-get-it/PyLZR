@@ -40,7 +40,10 @@ class MainWindow(QWidget):
     On an unhandled exception the emergency stop (`safety`, made by main())
     blacks out DMX and, in MIDI mode, sends all notes off and, once per MIDI
     enable, SoundSwitch's blackout note; the window keeps running with DMX
-    stopped (docs/design/safety-phase.md).
+    stopped (docs/design/safety-phase.md). If audio stops arriving, the
+    engine warns in the console, the Audio In dot turns red and sound mode
+    goes quiet (not the emergency stop). Neither path sends SPACE when it is
+    already the last note sent (design Q21).
 
     This class only connects things — the pipeline lives in engine.py and
     the audio/, analysis/, midi/, dmx/ and fixtures/ packages. User settings
@@ -123,6 +126,7 @@ class MainWindow(QWidget):
         engine.modes_updated.connect(self._on_modes_updated)
         engine.level_measured.connect(self.settings_panel.set_level)
         engine.diagnostics_updated.connect(self._on_diagnostics)
+        engine.audio_status_changed.connect(self.settings_panel.set_audio_status)
         self.dmx_out.status_changed.connect(self.settings_panel.set_dmx_status)
         self.discovery.search_finished.connect(self._on_dmx_nodes_found)
 
@@ -282,6 +286,7 @@ class MainWindow(QWidget):
         it blacks the fixtures out and closes the channel tester."""
         if mode == 'MIDI':
             self._rearm_space()                   # before select(): a stop in between still sees DMX, keeps the arm
+            self.midi_out.forget_last_note()      # same boundary for the SPACE repeat check (ASSUMPTION(Q21))
         self.output.select(mode)
         dmx = mode == 'DMX'
         if dmx:

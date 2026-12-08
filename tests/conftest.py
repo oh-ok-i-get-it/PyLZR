@@ -7,6 +7,7 @@
 """
 
 import importlib.util
+import math
 import os
 import sys
 from pathlib import Path
@@ -89,6 +90,16 @@ def _no_real_network(monkeypatch):
     monkeypatch.setattr(main_window, 'DMXOutput', partial(DMXOutput, socket_factory=fake_udp.FakeSocket))
     monkeypatch.setattr(main_window, 'NodeDiscovery', partial(NodeDiscovery, socket_factory=fake_udp.FakeSocket,
                                                               broadcasts=lambda: ['10.255.255.255']))
+
+
+@pytest.fixture(autouse=True)
+def _no_audio_stalls(monkeypatch):
+    """Most windows and engines in the suite live a while with no audio
+    delivered; a real stall check would send the quiet cue in the middle of
+    unrelated tests. Stall tests turn it back on (tests/test_stall.py and the
+    stall sections of the engine, window and safety tests)."""
+    import pylzr.engine as engine
+    monkeypatch.setattr(engine, 'STALL_TIMEOUT_S', math.inf)
 
 
 @pytest.fixture(params=['win', 'mac'])

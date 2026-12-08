@@ -1,7 +1,8 @@
 # PLAN: D2.5 fail-safe output (audit P2, P3, P1, P5, P7, P4, P6)
 
 Branch: `hayden/components-pt3`. Same procedure as D2: one task at a time, stop for review, commit message given.
-Design: `docs/design/safety-phase.md`. Every task ends with `pytest -q` (1318 tests before Task 3, 1391 after Task 5),
+Design: `docs/design/safety-phase.md`. Every task ends with `pytest -q` (1318 tests before Task 3, 1391 after Task 5,
+1428 after Task 6),
 `ruff check .`, and the golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 Tasks 6 and 7 (P4, P6) were added on 13 Nov 2026, when the audit's deferred items were decided (`docs/AUDIT.md`).
 
@@ -158,7 +159,7 @@ flushes after the blackout and before anything that can block.
 
 ---
 
-## Task 6 — Notice an audio stall (P4) [careful]
+## Task 6 — Notice an audio stall (P4) [careful] — DONE
 
 **Files:** new `src/pylzr/audio/stall.py`, `src/pylzr/audio/__init__.py`; `src/pylzr/engine.py` (constants after
 `:17`, signal after `:37`, `__init__` `:42-73`, `start`/`stop` `:77-84`, `set_sound_mode` `:118-130`,

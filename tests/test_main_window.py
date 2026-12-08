@@ -10,7 +10,10 @@ from PyQt5.QtCore import QEvent, QPoint, Qt
 from PyQt5.QtGui import QKeyEvent
 from PyQt5.QtWidgets import QApplication
 
-from helpers import note_messages, tone_chunks, wait_for_note_offs, wait_until
+from helpers import (
+    FakeClock, note_messages, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
+)
+from pylzr.gui.settings_panel import _IND_OFF, _IND_ON
 
 
 def log_text(harness):
@@ -214,3 +217,45 @@ def test_failed_rescan_shows_status(harness):
     harness.window.settings_panel._rescan_btn.click()
     assert harness.window.settings_panel._audio_val.text() == 'Rescan failed'
     assert 'Audio device rescan failed' in log_text(harness)
+
+
+# ── Audio stall (audit P4) ───────────────────────────────────────────────────
+
+def test_an_audio_stall_turns_the_dot_red_and_back(harness):
+    w = harness.window
+    clock = watch_with(w.engine, FakeClock())
+    stall(w.engine, clock)
+    sp = w.settings_panel
+    assert sp._audio_val.text() == 'No audio'
+    assert sp._audio_dot.styleSheet() == _IND_OFF
+    harness.feed(tone_chunks(1, (440, 1000)))
+    w.engine._check_audio()
+    assert sp._audio_val.text() == 'Fake Mic'
+    assert sp._audio_dot.styleSheet() == _IND_ON
+
+
+def test_an_audio_stall_sends_space_to_soundswitch(harness):
+    w = harness.window
+    clock = watch_with(w.engine, FakeClock())
+    harness.key(Qt.Key_Shift)                            # sound mode on
+    harness.feed(tone_chunks(20, (80, 400)))
+    assert note_ons()[-1] == [82, 112]
+    stall(w.engine, clock)
+    assert note_ons()[-1] == [106, 112]
+    wait_for_note_offs()
+
+
+def test_stall_warning_and_recovery_show_in_the_console(harness):
+    w = harness.window
+    assert w.settings_panel._log_combo.currentText() == 'Info'      # the console's default level
+    clock = watch_with(w.engine, FakeClock())
+    icons = w.log_panel._text.toHtml().count('pylzr-icon:triangle-alert')
+    stall(w.engine, clock)
+    text = log_text(harness)
+    assert 'no sound from "Fake Mic" for 2 s' in text
+    assert 'Check the audio interface' in text
+    assert 'click ↻ next to Device in Settings' in text
+    assert w.log_panel._text.toHtml().count('pylzr-icon:triangle-alert') == icons + 1
+    harness.feed(tone_chunks(1, (440, 1000)))
+    w.engine._check_audio()
+    assert '"Fake Mic" is sending sound again.' in log_text(harness)

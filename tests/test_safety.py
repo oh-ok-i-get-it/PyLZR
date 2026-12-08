@@ -24,7 +24,9 @@ import pylzr.gui
 import pylzr.gui.style
 from fakes import udp as fake_udp
 from fakes.udp import FakeSocket
-from helpers import dmx_packets, note_messages, note_ons, tone_chunks, wait_for_note_offs, wait_until
+from helpers import (
+    FakeClock, dmx_packets, note_messages, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
+)
 from pylzr.core.safety import EmergencyStop, install_excepthook
 from pylzr.gui import settings_store
 from pylzr.dmx.dmx_output import BLACKOUT_REPEATS
@@ -653,3 +655,92 @@ def test_quit_as_if_closed_queues_close_all_windows(monkeypatch, qapp):
     monkeypatch.setattr(pylzr.__main__, 'QTimer', StubTimer)
     pylzr.__main__._quit_as_if_closed()
     assert recorded == [(0, QApplication.closeAllWindows)]
+
+
+# ── Audio stall and SPACE (ASSUMPTION(Q21)) ──────────────────────────────────
+
+LIT = 82                                                 # (80 Hz, 400): LOW 2 / HIGH 0, dual mode on
+
+
+@pytest.fixture
+def stalling(make_window):
+    """MIDI mode on the mac virtual port, sound mode on, the engine on a fake clock."""
+    h = make_window()
+    h.key(Qt.Key_Shift)
+    h.clock = watch_with(h.window.engine, FakeClock())
+    return h
+
+
+def lit_window(h):
+    h.feed(tone_chunks(20, (80, 400)))
+    h.window.engine._check_audio()                       # audio is back, if it had stalled
+
+
+def quiet_window(h):
+    h.feed(tone_chunks(20, (440, 1)))
+    h.window.engine._check_audio()
+
+
+def ons() -> list[int]:
+    return [note for note, _ in note_ons()]
+
+
+def added_by(action) -> list[list[int]]:
+    before = len(note_messages())
+    action()
+    return note_messages()[before:]
+
+
+def test_a_stall_then_an_emergency_stop_send_space_once(stalling):
+    h, w = stalling, stalling.window
+    lit_window(h)
+    stall(w.engine, h.clock)
+    assert ons() == [LIT, 106]
+    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF]
+    assert w._space_armed                                # the arm is used up only by a SPACE that went out (Q11)
+    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF]
+    lit_window(h)
+    assert not w.engine.audio_stalled
+    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF, SPACE_ON, SPACE_OFF]
+    assert ons() == [LIT, 106, LIT, 106]
+
+
+def test_an_emergency_stop_then_a_stall_send_space_once(stalling):
+    h, w = stalling, stalling.window
+    lit_window(h)
+    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF, SPACE_ON, SPACE_OFF]
+    stall(w.engine, h.clock)
+    assert ons() == [LIT, 106]                           # the port skipped the stall's SPACE
+    assert w.controls._low_mode_display.text() == 'LOW\n0'
+    assert w.controls._high_mode_display.text() == 'HIGH\n0'
+
+
+def test_two_stalls_with_quiet_audio_between_send_space_once(stalling, caplog):
+    h, w = stalling, stalling.window
+    with caplog.at_level('WARNING', logger='pylzr'):
+        lit_window(h)
+        stall(w.engine, h.clock)
+        quiet_window(h)
+        assert not w.engine.audio_stalled
+        stall(w.engine, h.clock)
+    assert ons() == [LIT, 106]
+    assert sum('no sound from' in r.getMessage() for r in caplog.records) == 2
+
+
+def test_two_stalls_with_a_lit_cue_between_send_space_after_each(stalling):
+    h, w = stalling, stalling.window
+    lit_window(h)
+    stall(w.engine, h.clock)
+    lit_window(h)
+    stall(w.engine, h.clock)
+    assert ons() == [LIT, 106, LIT, 106]                 # never twice in a row; the second stall still goes quiet
+
+
+def test_sound_mode_toggled_during_a_stall_sends_space_once(stalling):
+    h, w = stalling, stalling.window
+    lit_window(h)
+    stall(w.engine, h.clock)
+    for _ in range(4):                                   # off, on, off, on
+        h.key(Qt.Key_Shift)
+    assert w.engine.sound_mode.enabled
+    assert ons() == [LIT, 106]

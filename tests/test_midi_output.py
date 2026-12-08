@@ -188,3 +188,92 @@ def test_a_pending_note_off_still_arrives_after_panic():
     wait_for_note_offs()
     assert [msg for _, msg in fake_rtmidi.sent] == [
         [0x90, 64, 112], ALL_OFF, [0x90, 106, 112], [0x80, 106, 0], [0x80, 64, 0]]
+
+
+# ── Last note (design Q21) ───────────────────────────────────────────────────
+
+SPACE = 106
+
+
+def note_ons_sent() -> list[int]:
+    return [msg[1] for _, msg in fake_rtmidi.sent if msg[0] == 0x90]
+
+
+def test_last_note_is_the_last_note_on_sent():
+    m = connect(MIDIOutput())
+    assert m.last_note is None
+    m.press_note(64)
+    assert m.last_note == 64
+    m.panic(SPACE)
+    assert m.last_note == SPACE
+    m.panic()                                    # all notes off only
+    assert m.last_note == SPACE
+    m.forget_last_note()
+    assert m.last_note is None
+    m.press_note(64)
+    m.close()
+    assert m.last_note is None
+    m.open(m.default_port())
+    assert m.last_note is None
+
+    m.press_note(64)
+    real = m.midiout.send_message
+
+    def fails_on_70(message):
+        if message[:2] == [0x90, 70]:
+            raise fake_rtmidi.RtMidiError('driver hiccup')
+        real(message)
+
+    m.midiout.send_message = fails_on_70
+    with pytest.raises(fake_rtmidi.RtMidiError):
+        m.press_note(70)
+    assert m.last_note == 64                     # a failed send doesn't count
+    m.close()                                    # drops the pending Note OFF, so it can't land in a later test
+
+
+def test_skip_if_last_skips_only_a_repeat():
+    m = connect(MIDIOutput())
+    m.press_note(SPACE, skip_if_last=True)
+    m.press_note(SPACE, skip_if_last=True)
+    assert note_ons_sent() == [SPACE]
+    m.press_note(82)
+    m.press_note(SPACE, skip_if_last=True)
+    assert note_ons_sent() == [SPACE, 82, SPACE]
+    m.press_note(SPACE)                          # the keyboard's path: never skips
+    m.press_note(SPACE)
+    assert note_ons_sent() == [SPACE, 82, SPACE, SPACE, SPACE]
+    wait_for_note_offs()
+
+
+def test_panic_skips_its_note_when_it_is_already_the_last_note():
+    m = connect(MIDIOutput())
+    m.press_note(SPACE)
+    before = len(fake_rtmidi.sent)
+    assert m.panic(SPACE) is False
+    assert [msg for _, msg in fake_rtmidi.sent[before:]] == [ALL_OFF]
+    m.press_note(82)
+    before = len(fake_rtmidi.sent)
+    assert m.panic(SPACE) is True
+    assert [msg for _, msg in fake_rtmidi.sent[before:]] == [ALL_OFF, [0x90, SPACE, 112], [0x80, SPACE, 0]]
+    wait_for_note_offs()
+
+
+def test_panic_and_a_skipping_press_on_two_threads_send_space_once():
+    m = connect(MIDIOutput())
+    real = m.midiout.send_message
+    main = threading.current_thread()
+    result = {}
+    stopper = threading.Thread(target=lambda: result.setdefault('panic', m.panic(SPACE)))
+
+    def send(message):
+        if message[:2] == [0x90, SPACE] and threading.current_thread() is main and not stopper.is_alive()                 and 'panic' not in result:
+            stopper.start()                      # the stop arrives while press_note is sending SPACE
+            stopper.join(0.05)                   # with the check under the lock, it is still waiting
+        real(message)
+
+    m.midiout.send_message = send
+    m.press_note(SPACE, skip_if_last=True)
+    stopper.join()
+    assert note_ons_sent() == [SPACE]
+    assert result['panic'] is False
+    wait_for_note_offs()

@@ -9,6 +9,7 @@ from PyQt5.QtCore import QCoreApplication
 from PyQt5.QtTest import QTest
 
 from fakes import udp as fake_udp
+from pylzr.audio import StallWatch
 from pylzr.core import CHUNK, SAMPLE_RATE
 
 
@@ -21,6 +22,32 @@ def wait_until(condition, timeout: float = 5.0):
             raise AssertionError('timed out waiting for condition')
         QCoreApplication.processEvents()
         time.sleep(0.002)
+
+
+class FakeClock:
+    """time.monotonic stand-in: tests move time on by hand."""
+
+    def __init__(self, t: float = 1000.0):
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+    def advance(self, seconds: float):
+        self.t += seconds
+
+
+def watch_with(engine, clock: FakeClock, timeout: float = 2.0) -> FakeClock:
+    """Give `engine` a stall watch on `clock`; the test calls engine._check_audio() itself."""
+    engine._stall_timer.stop()
+    engine._stall = StallWatch(timeout, clock=clock)
+    return clock
+
+
+def stall(engine, clock: FakeClock):
+    """Declare a stall now: 2 s of fake time with no chunks, then one check."""
+    clock.advance(2.0)
+    engine._check_audio()
 
 
 def tone_chunks(n_chunks: int, *components: tuple[float, float]) -> np.ndarray:

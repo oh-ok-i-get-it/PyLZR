@@ -36,5 +36,5 @@ class OutputSwitch:
             raise KeyError(f'no output called {name!r} (have: {", ".join(self._outputs)})')
         self._active = name
 
-    def press_note(self, note: int):
-        self.current.press_note(note)
+    def press_note(self, note: int, *, skip_if_last: bool = False):
+        self.current.press_note(note, skip_if_last=skip_if_last)

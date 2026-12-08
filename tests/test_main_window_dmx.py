@@ -5,7 +5,9 @@ import pytest
 from PyQt5.QtCore import Qt
 
 from fakes import udp as fake_udp
-from helpers import artpollreply, dmx_packets, note_ons, tone_chunks, wait_for_note_offs, wait_until
+from helpers import (
+    FakeClock, artpollreply, dmx_packets, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
+)
 from pylzr.core import AVG_COUNT_RATE_DEFAULT
 from pylzr.dmx import build_artpoll
 from pylzr.gui.settings_store import DEFAULTS, SettingsStore
@@ -296,3 +298,21 @@ def test_search_ends_by_itself_in_the_app(harness):
     w.discovery._search_timer.setInterval(10)    # instead of 2 s
     w.discovery._search_timer.start()
     wait_until(lambda: w.settings_panel.dmx._find_btn.isEnabled())
+
+
+# ── Audio stall (audit P4, design Q15) ───────────────────────────────────
+
+def test_an_audio_stall_leaves_dmx_alone(harness):
+    w = harness.window
+    set_mode(harness, 'DMX')
+    harness.key(Qt.Key_Shift)                            # sound mode on
+    w.dmx_out.set_test_values(1, [255])                  # what the tester's sliders call
+    clock = watch_with(w.engine, FakeClock())
+    stall(w.engine, clock)
+    assert w.engine.audio_stalled
+    assert w.dmx_out.active and not w.safety.triggered
+    n = len(dmx_packets())
+    wait_until(lambda: len(dmx_packets()) >= n + 2)
+    after = frames()[n:]
+    assert all(f[0] == 255 for f in after)
+    assert bytes(512) not in after

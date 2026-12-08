@@ -293,7 +293,8 @@ class DMXOutput(QObject):
     def clear_test_values(self):
         self.universe.clear_overrides()
 
-    def press_note(self, note: int):
+    def press_note(self, note: int, *, skip_if_last: bool = False):
+        # skip_if_last is ignored: no SPACE look to toggle (D3's cue→scene is idempotent)
         log.debug(f'DMX: cue {note} (no scenes yet — nothing to show)')
 
     # ── Sending ─────────────────────────────────────────────────────────

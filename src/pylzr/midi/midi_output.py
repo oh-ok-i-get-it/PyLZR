@@ -41,6 +41,10 @@ class MIDIOutput:
     panic() is the emergency stop: all notes off, then optionally a note, from
     any thread (sends are serialised by a lock, since rtmidi doesn't promise
     thread safety).
+
+    last_note is the last Note ON sent on the port. press_note(skip_if_last=
+    True) and panic() don't repeat it (design Q21), so SPACE never reaches
+    SoundSwitch twice in a row from sound mode and the emergency stop.
     """
 
     def __init__(self):
@@ -55,6 +59,7 @@ class MIDIOutput:
         self.port_label = None            # entry from list_ports() that is open
         self.port_name  = 'Not connected'
         self._send_lock = threading.Lock()   # press_note (GUI thread) vs panic() (any thread)
+        self._last_note: int | None = None   # last Note ON sent on this port; under _send_lock (design Q21)
 
     def list_ports(self) -> list[str]:
         """Selectable port labels: the virtual port (if supported) + system ports."""
@@ -66,6 +71,18 @@ class MIDIOutput:
             if MIDI_PORT_NAME in name:
                 return name
         return VIRTUAL_LABEL if self.supports_virtual else None
+
+    @property
+    def last_note(self) -> int | None:
+        """The last Note ON sent on this port (press_note or panic), or None
+        since the port was opened or forget_last_note() was called."""
+        return self._last_note
+
+    def forget_last_note(self):
+        """MIDI was (re)enabled: treat SoundSwitch as having had nothing yet,
+        as the emergency stop's SPACE arm does (design Q10, Q21)."""
+        with self._send_lock:
+            self._last_note = None
 
     def open(self, label: str | None) -> bool:
         """Close the current port and open label (an entry from list_ports())."""
@@ -96,18 +113,29 @@ class MIDIOutput:
         if self.midiout is not None:
             with self._send_lock:             # so panic() never sends on a port being closed
                 self.midiout.close_port()
+                self._last_note = None        # open() calls close() first: a new port starts with none
             self.midiout = None
             log.info(f'MIDI: closed "{self.port_label}"')
         self.connected  = False
         self.port_label = None
         self.port_name  = 'Not connected'
 
-    def press_note(self, note: int):
+    def press_note(self, note: int, *, skip_if_last: bool = False):
+        """Note ON now, Note OFF 50 ms later. skip_if_last: send nothing if
+        `note` is already the last note sent on this port (checked and sent as
+        one step under the send lock, so the emergency stop on another thread
+        can't slip in between; ASSUMPTION(Q21))."""
         out = self.midiout
         if out is None:
             return
         with self._send_lock:
-            out.send_message([_NOTE_ON, note, _VELOCITY])
+            skipped = skip_if_last and note == self._last_note
+            if not skipped:
+                out.send_message([_NOTE_ON, note, _VELOCITY])
+                self._last_note = note        # after the send: a failed send doesn't count
+        if skipped:                           # logged outside the lock (nothing that can re-enter under it)
+            log.debug(f'MIDI: note {note} not sent: it is already the last note sent')
+            return
 
         def send_off():
             # Skip if the port was switched or closed in the meantime
@@ -121,32 +149,40 @@ class MIDIOutput:
     def panic(self, note: int | None = None) -> bool:
         """Emergency stop, from any thread: all notes off (channel 1), then
         `note` if given (Note ON, then at once its Note OFF). The note comes
-        last, so nothing sent here releases it afterwards. Does nothing while
-        no port is open. Never raises: a failed send is logged and the
-        remaining messages are still tried. Returns True if `note`'s Note ON
-        was sent."""
-        note_sent = False
+        last, so nothing sent here releases it afterwards. `note` is skipped
+        when it is already the last note sent on the port (ASSUMPTION(Q21)).
+        Does nothing while no port is open. Never raises: a failed send is
+        logged and the remaining messages are still tried. Returns True if
+        `note`'s Note ON was sent."""
+        note_sent = repeat = False
         try:
             out = self.midiout                               # one read: close() may clear it meanwhile
             if out is None:
                 log.debug('MIDI: emergency stop: no port open, nothing sent')
                 return False
-            messages = [[_CONTROL_CHANGE, _ALL_NOTES_OFF, 0]]
-            if note is not None:
-                messages += [[_NOTE_ON, note, _VELOCITY], [_NOTE_OFF, note, 0]]
             if not self._send_lock.acquire(timeout=_PANIC_LOCK_TIMEOUT_S):
                 log.error('MIDI: emergency stop not sent: another MIDI send is stuck')
                 return False
             try:
+                repeat = note is not None and note == self._last_note     # under the lock, with the send
+                messages = [[_CONTROL_CHANGE, _ALL_NOTES_OFF, 0]]
+                if note is not None and not repeat:
+                    messages += [[_NOTE_ON, note, _VELOCITY], [_NOTE_OFF, note, 0]]
                 for message in messages:
                     try:
                         out.send_message(message)
-                        note_sent = note_sent or message[0] == _NOTE_ON
+                        if message[0] == _NOTE_ON:
+                            note_sent, self._last_note = True, note
                     except Exception as e:
                         log.error(f'MIDI: emergency stop message {message} not sent: {e}')
             finally:
                 self._send_lock.release()
-            then = f', then note {note}' if note_sent else ''
+            if note_sent:
+                then = f', then note {note}'
+            elif repeat:
+                then = f'; note {note} skipped: it was already the last note sent'
+            else:
+                then = ''
             log.warning(f'MIDI: emergency stop sent (all notes off{then})')
         except BaseException:
             log.exception('MIDI: emergency stop failed')
