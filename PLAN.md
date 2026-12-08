@@ -319,12 +319,12 @@ without clicking them; look at Settings with a long audio device name.
 ## Task 9 — The Patterns tab (component 11, part 2) [careful]
 
 - Design: `docs/design/d2-patterns-tab.md` ("Part 2"), with open questions Q23–Q27 (assumptions until you decide).
-- The in-depth plan, `docs/plans/task-9-patterns-tab.md`, is written after Task 8 is committed, since it starts from
-  Task 8's code.
+- In-depth plan: `docs/plans/task-9-patterns-tab.md`.
 
 **Files:**
 - New: `src/pylzr/gui/pattern_library.py` (`PatternLibraryTab`), `tests/test_pattern_library.py`.
-- Changed: `gui/dmx_tester.py` (the third tab), `gui/main_window.py` (rig, save handlers), `gui/__init__.py`.
+- Changed: `gui/dmx_tester.py` (the third tab), `gui/main_window.py` (rig, save handlers), `gui/style.py` (a `list`
+  role for the TAGGED list), `gui/__init__.py`.
 - Tests: sections in `tests/test_dmx_tester.py` and `tests/test_main_window_attributes.py`.
 
 **Change:** a **Patterns** tab in the tester window:
@@ -351,14 +351,18 @@ without clicking them; look at Settings with a long audio device name.
 - **Refused, nothing saved:**
   - a duplicate name (ignoring case);
   - the "no pattern" values;
-  - an empty category.
+  - an empty category (Save is disabled while "New category…" is open).
+- **Kept when saving:** ratings on scales the form doesn't show, a category not in your list, and an untouched rating
+  that isn't a whole level.
+- **A refresh keeps unsaved edits** unless the tag at the current values changed.
 - **New category:** adds to `vocabulary.json` and is selected.
 - **After a save:** the Attributes tab offers By category and By name for the new tags.
 - **After a failed save:** the library is unchanged and the form keeps its contents.
 - **Closing the window:** resets the tab (Power off, nothing emitted).
 
 **Verify:** `pytest tests/test_pattern_library.py tests/test_dmx_tester.py tests/test_main_window_attributes.py -q`;
-the full suite ×3; `ruff check .`; golden files unchanged.
+the full suite ×3 (1525); `ruff check .`; golden files unchanged; the regression table (plan §8.5); a styled
+screenshot for review.
 
 **Hardware check (you):**
 1. Tag three Gruolin patterns in two categories, with ratings.

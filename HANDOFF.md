@@ -11,7 +11,7 @@ planned). That completes D2.5 (Tasks 1–7).
 Component 11 is planned (`a4f7465`): `docs/design/d2-patterns-tab.md` (open questions Q23–Q27),
 `docs/plans/task-8-pattern-cell.md`, PLAN Tasks 8 and 9.
 
-**Task 8 (component 11 part 1: I5, I6, I9) is built, not committed.** Suite: 1476 passed (1451 + 25, as planned).
+**Task 8 (component 11 part 1: I5, I6, I9) is committed as `39dfa7f`.** Suite: 1476 passed (1451 + 25, as planned).
 
 What changed (Task 8), as in `docs/plans/task-8-pattern-cell.md` §2:
 - New `gui/pattern_cell.py`: `PatternCell` (was the tester's `_PatternCell`), `RawPatternPicker` (its untagged
@@ -134,8 +134,8 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 8 (built, not committed; items 21–24 below). Then write Task 9's in-depth plan
-(`docs/plans/task-9-patterns-tab.md`); review Q23–Q27 in `docs/design/d2-patterns-tab.md` first, since they shape it.
+Build Task 9 (`docs/plans/task-9-patterns-tab.md`, planned, not committed), after review of the plan. Q23–Q27
+(`docs/design/d2-patterns-tab.md`) are still open: Task 9 builds each one as its assumption, marked in the code.
 
 Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Also still open, per
 "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while

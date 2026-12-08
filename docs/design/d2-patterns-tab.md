@@ -5,7 +5,7 @@ Written 8 Dec 2026. Component 11 is the last feature of D2 (`ROADMAP.md`, "D2 re
 - **Task 8 (part 1)**: a tidy-up with no feature (audit I5, plus I6 and I9).
 - **Task 9 (part 2)**: the Patterns tab itself.
 
-The work plan is `PLAN.md`; the in-depth plan for Task 8 is `docs/plans/task-8-pattern-cell.md`. Task 9's in-depth plan is written after Task 8 is built, since it starts from Task 8's code.
+The work plan is `PLAN.md`. The in-depth plans are `docs/plans/task-8-pattern-cell.md` (built as `39dfa7f`) and `docs/plans/task-9-patterns-tab.md`.
 
 Open questions continue the numbering of `safety-phase.md` (Q23 on), so `# ASSUMPTION(Q<n>)` tags in the code stay unique.
 
@@ -95,7 +95,7 @@ Tags are saved for every Gruolin RGB Beam (36ch) (your copy of its binding).
   - `rig.render_fixture(name, {'power': …}, {'a': values})`;
   - layer B shows no pattern (ASSUMPTION(Q23));
   - every other attribute stays at the fixture's default (ASSUMPTION(Q24)). On the Gruolin that is full size, white, centred and still, which was checked on 8 Dec: size channel 0 is the largest and colour 0 is white.
-- The Power toggle starts OFF, as in the Attributes tab; nothing lights until you turn it on.
+- The Power toggle starts OFF for each fixture, as in the Attributes tab; nothing lights until you turn it on. It is sent as an explicit 'off', so the tab stays dark even on a fixture whose profile defaults to on.
 - The line under the picker says "Not tagged yet", "Tagged as <name> (<category>)" (`library.find(values)`), or, on "No pattern", "This is "no pattern": nothing to tag".
 
 **The form follows the browser.**
@@ -120,9 +120,10 @@ Tags are saved for every Gruolin RGB Beam (36ch) (your copy of its binding).
 **Save.**
 - Without a loaded entry, Save builds `PatternEntry(name, values, category, ratings)` and adds it at the end of the library.
 - With one loaded, Save replaces that entry in place, keeping its position. A rename is a replace.
-- The tab emits `binding_edited(Binding)` with `renderer.resolved.binding.with_patterns(new_library)`; it doesn't write files itself (like `FixtureList`, which emits the patch).
+- The tab emits `binding_edited(Binding, str)` with `renderer.resolved.binding.with_patterns(new_library)` and a short change text for the log line (`'tagged "tunnel 3"'`, `'changed …'`, `'deleted …'`). It doesn't write files itself (like `FixtureList`, which emits the patch). New categories go out the same way, as `vocabulary_edited(Vocabulary, str)`.
+- Save keeps what the form doesn't show: an entry's ratings on scales that aren't in the vocabulary, a category that isn't in your list (shown as "<category> (not in your list)"), and a stored rating that isn't a whole level (e.g. 0.5 from a hand-edited file) unless that row is clicked.
 - `MainWindow` saves the binding, logs `Patterns: saved "tunnel 3" for Gruolin RGB Beam (36ch)`, and calls `_show_fixtures()`. That hands the new rig to the Attributes and Patterns tabs, so the Attributes tab's By category and By name choices light up.
-- The Patterns tab keeps its fixture, browse position and form across that refresh.
+- The Patterns tab keeps its fixture, browse position and form across that refresh. The form reloads from the library only if the tag at the current values changed (or the fixture or type did), so adding a category or Settings reloading the files never throws away unsaved edits.
 - If the save fails (OSError, or ValueError from `save_binding`), `MainWindow`:
   - logs an error;
   - calls `patterns.show_problem(text)`;

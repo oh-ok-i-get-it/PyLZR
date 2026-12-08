@@ -32,11 +32,11 @@ suggested order of attack.
 | I2 | Cue abstraction | adopted | ROADMAP D3 prep 1; `docs/design/cue-abstraction.md` | planned | 11 |
 | I3 | Non-GUI app object | adopted | ROADMAP D3 prep 2; `docs/design/app-object.md` | planned | 12 |
 | I4 | Pull-model frame clock | adopted | ROADMAP D3 prep 3; `docs/design/frame-clock.md` | planned | 13 |
-| I5 | Split `_PatternCell` out of the tester | adopted | ROADMAP D2 remainder: component 11, part 1; PLAN task 8; `docs/design/d2-patterns-tab.md`; `docs/plans/task-8-pattern-cell.md` (also splits out `RawPatternPicker` for the Patterns tab) | done (commit pending review) | 9 |
-| I6 | One combo helper, `ElidedLabel` for status details | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` (status details capped at 120 px: a long audio name is clipped mid-letter today) | done (commit pending review) | 17 |
+| I5 | Split `_PatternCell` out of the tester | adopted | ROADMAP D2 remainder: component 11, part 1; PLAN task 8; `docs/design/d2-patterns-tab.md`; `docs/plans/task-8-pattern-cell.md` (also splits out `RawPatternPicker` for the Patterns tab) | done (`39dfa7f`) | 9 |
+| I6 | One combo helper, `ElidedLabel` for status details | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` (status details capped at 120 px: a long audio name is clipped mid-letter today) | done (`39dfa7f`) | 17 |
 | I7 | 1024-sample hop, 2048-sample window | folded in | ROADMAP D4 (second component); `d4-dynamic-sound-mode.md` | planned | 15 |
 | I8 | Benchmarks behind `PYLZR_BENCH=1` | adopted | ROADMAP D4 (first, before I1 and I7, so they're measured); `d4-dynamic-sound-mode.md` migration step 0 | planned | 16 |
-| I9 | Move the pyqtgraph antialias option to `style.apply` | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` | done (commit pending review) | 17 |
+| I9 | Move the pyqtgraph antialias option to `style.apply` | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` | done (`39dfa7f`) | 17 |
 | I10 | Build `library.rig()` once per `_show_fixtures` | folded in | I3: ROADMAP D3 prep 2; `app-object.md` migration step 2 | planned | 17 |
 
 Items from section 5 (Plan changes) that are not P or I items:
@@ -44,7 +44,7 @@ Items from section 5 (Plan changes) that are not P or I items:
 | # | Change | Decision | Where | Status |
 |---|---|---|---|---|
 | 1 | Insert D2.5 before component 11 | adopted for P1, P2, P3, P5, P7, P4, P6; P8 folded into D4 | ROADMAP D2.5; PLAN tasks 1–7 | done: tasks 1–7 (last: `4db39f7`) |
-| 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7" (hardware check), tasks 8 (I5) and 9 (Patterns tab); `docs/design/d2-patterns-tab.md`; ROADMAP D2 remainder and D2.5 | planned (hardware check open) |
+| 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7" (hardware check), tasks 8 (I5) and 9 (Patterns tab); `docs/design/d2-patterns-tab.md`; ROADMAP D2 remainder and D2.5 | part 1 done (task 8, `39dfa7f`); task 9 planned (`docs/plans/task-9-patterns-tab.md`); hardware check open |
 | 3 | Component 12 adds `docs/ROADMAP.md` | adopted | ROADMAP D2 remainder | done (`27823d5`) |
 | 4 | D3 prep first: I2, I3, I4 | adopted | ROADMAP D3 prep | planned |
 | 5 | D4 starts with I1 and I7 | adopted, with I8 before them | ROADMAP D4 | planned |
