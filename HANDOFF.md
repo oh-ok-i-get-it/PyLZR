@@ -8,8 +8,38 @@ plan as `f8a2e06`, Task 7 as `4db39f7`), the audit as `ffc3c35`.
 **Task 7 (P6, start without an input device) is committed as `4db39f7`.** Suite: 1451 passed (1428 + 23, as
 planned). That completes D2.5 (Tasks 1–7).
 
-Component 11 is planned (`a4f7465`): `docs/design/d2-patterns-tab.md` (open questions Q23–Q27),
-`docs/plans/task-8-pattern-cell.md`, PLAN Tasks 8 and 9.
+Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
+Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
+
+**Task 9 (component 11 part 2: the Patterns tab) is built, not committed.** Suite: 1526 passed (1476 + 50: the 49
+planned and one more, item 25).
+
+What changed (Task 9), as in `docs/plans/task-9-patterns-tab.md` §2:
+- New `gui/pattern_library.py`:
+  - `PatternLibraryTab`, the tester's third tab. Browse on layer A (Q23) with the rest at the fixture's defaults (Q24)
+    and Power sent as 'off' until turned on.
+  - The form follows the browser (Q25): name with a suggestion, category plus "New category…", and a `LevelRow` per
+    scale.
+  - Save adds or replaces in place; Delete asks first (Q26).
+  - The TAGGED list; clicking a row browses to it.
+  - It emits `binding_edited(Binding, str)` and `vocabulary_edited(Vocabulary, str)` and never writes files.
+  - The cards sit in a scroll area.
+- `gui/main_window.py`: `_on_binding_edited`, `_on_vocabulary_edited` and `_save_failed`. They save your copy, log,
+  and refresh both tester tabs; a failed save logs an ERROR and shows in the tab.
+- `gui/dmx_tester.py`: the Patterns tab, and the window height 600 → 660 (item 26). `gui/style.py`: a `list` role
+  for the TAGGED list. `gui/__init__.py` exports the tab.
+- Tests: new `test_pattern_library.py` (42); `test_dmx_tester.py` (tab list, plus one reset test);
+  `test_main_window_attributes.py` (three tabs, plus 7 Patterns tests).
+
+Results (Task 9):
+- `pytest -q`: 1526 passed, three runs in a row (14.24 s, 14.23 s, 14.24 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- Each of Q23–Q27 is marked `# ASSUMPTION(Q<n>)` in `pattern_library.py`.
+- Regression table (plan §8.5): all 15 rows caught (`scratchpad/regress9.py`); every file restored byte for byte
+  (two tests were tightened first, item 27).
+- A styled screenshot was checked: no clipping or overlap at 660×660.
+- Manual and hardware checks (plan §8.6) **not run**: tag three patterns, restart, see them in the Attributes tab and
+  on the laser.
 
 **Task 8 (component 11 part 1: I5, I6, I9) is committed as `39dfa7f`.** Suite: 1476 passed (1451 + 25, as planned).
 
@@ -134,8 +164,9 @@ Results (Task 3):
 
 ## Next task
 
-Build Task 9 (`docs/plans/task-9-patterns-tab.md`, planned, not committed), after review of the plan. Q23–Q27
-(`docs/design/d2-patterns-tab.md`) are still open: Task 9 builds each one as its assumption, marked in the code.
+Review Task 9 (built, not committed; items 25–28 below), and decide Q23–Q27 (`docs/design/d2-patterns-tab.md`):
+each is built as its assumption and marked in the code. Then the Patterns tab hardware check (plan §8.6), and
+component 12.
 
 Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Also still open, per
 "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
@@ -207,3 +238,17 @@ prep refactors, in the order in `ROADMAP.md`.
     `test_elided_combo_shortens_only_what_does_not_fit` and `test_elided_combo_shows_its_placeholder`, also at
     `a4f7465` before Task 8 (checked with the changes stashed). They pass in the full suite: they depend on a font
     or style an earlier test leaves behind. Worth fixing separately, e.g. by giving them `styled_app`.
+25. **Task 9, one test more than planned:** `test_power_off_is_sent_even_when_the_fixture_defaults_to_on`. On the
+    Gruolin, an unset Power and an explicit 'off' both send 0, so the planned regression row ("power left unset")
+    couldn't be caught. The new test uses a Gruolin binding whose base turns On/Off to 255.
+26. **Task 9, the tester window is taller:** 660 px instead of 600 (`dmx_tester.HEIGHT`). The Patterns tab needs about
+    593 px with the Gruolin's three scales. The plan didn't foresee this: at 600 the window grew by itself when the tab
+    was shown. The tab's cards are also in a scroll area, so your own scales (more rows) scroll instead of growing
+    the window. The Channels faders and the Attributes grid just get 60 px more.
+27. Task 9: two tests were tightened after the regression table first missed two rows:
+    - `test_no_pattern_cannot_be_saved` also checks that no error shows. The library refuses "no pattern" too, so
+      the disabled button's only visible effect is the missing error.
+    - `test_browsing_to_a_tagged_pattern_selects_its_row` counts the sends of the first browse, where the row gets
+      selected.
+28. Task 9, cosmetic: in the TAGGED list the selected row's text sits a few pixels right of the other rows (a Qt
+    style-sheet quirk with `::item:selected`). Left as is; worth a look with the hardware check.

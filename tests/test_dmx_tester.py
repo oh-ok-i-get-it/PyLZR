@@ -143,8 +143,8 @@ def fake(tester):
     return tab
 
 
-def test_channels_then_attributes(tester):
-    assert tester.tabs() == ['Channels', 'Attributes'] and tester._current() is tester.channels
+def test_channels_attributes_then_patterns(tester):
+    assert tester.tabs() == ['Channels', 'Attributes', 'Patterns'] and tester._current() is tester.channels
 
 
 def test_only_the_visible_tab_drives_the_output(tester, received, channels, fake):
@@ -183,7 +183,24 @@ def test_styled_window_keeps_the_page_as_it_was(styled_app):
     window = DMXTesterWindow()
     window.show()
     assert all(f'QTabBar::tab{state}' in style.stylesheet() for state in ('', ':hover', ':selected'))
-    assert window._tabs.tabBar().isVisible() and window.tabs() == ['Channels', 'Attributes']
+    assert window._tabs.tabBar().isVisible() and window.tabs() == ['Channels', 'Attributes', 'Patterns']
     assert min(slider.height() for slider in window.channels._sliders) >= 140   # the faders keep their length
     window.close()
     window.deleteLater()
+
+
+def test_closing_resets_the_patterns_tab(tester, received):
+    from shipped import GRUOLIN, renderer
+
+    from pylzr.fixtures import Patch, PatchEntry, Rig
+    tab = tester.patterns
+    tab.set_rig(Rig(Patch((PatchEntry('Laser', GRUOLIN, 1),)), {GRUOLIN: renderer()}))
+    tester._tabs.setCurrentWidget(tab)
+    tester.show()
+    tab._power.setChecked(True)
+    assert received[-1][1][0] == 255
+    tester.close()
+    assert not tab._power.isChecked() and tab.values() == {'Pattern Group': 0, 'Pattern Selection': 1}
+    tester.show()
+    assert received[-1][1][0] == 0                                          # opening again starts dark
+    tester.close()

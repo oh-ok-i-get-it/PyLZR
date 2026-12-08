@@ -50,7 +50,7 @@ Everything else must be pixel-identical: the Attributes tab is screenshot-compar
 
 ## Part 2 (Task 9): the Patterns tab, `gui/pattern_library.py`
 
-A third tab in the tester window, after Channels and Attributes, called **Patterns**. It follows the tester-tab protocol of components 9 and 10:
+A third tab in the tester window, after Channels and Attributes, called **Patterns**. The window's default height is 660 px (was 600) so the form and list show without scrolling; the tab's cards sit in a scroll area, so your own scales scroll instead of growing the window. It follows the tester-tab protocol of components 9 and 10:
 
 - `channels_changed(int, list)`, `resend()` and `reset()`;
 - only the visible tab drives the output, through the override layer;

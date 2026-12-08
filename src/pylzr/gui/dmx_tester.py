@@ -4,17 +4,20 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from . import style
 from .attribute_tester import AttributeTester
 from .channel_tester import ChannelTester
+from .pattern_library import PatternLibraryTab
 
 TAB_GAP    = 10   # between the tab bar's line and the page
 TAB_HEIGHT = 36   # what the tab bar adds to the window (its height + the gap under it)
-HEIGHT     = 600  # room for the Attributes grid (the Channels faders just get longer)
+HEIGHT     = 660  # room for the Attributes grid and the Patterns tab's form and list (the faders just get longer)
 
 
 class DMXTesterWindow(QWidget):
     """A small tool window for trying out fixtures, one tab per way of
     testing: Channels (one slider per DMX channel, `channels`) and
     Attributes (a patched fixture through its binding, `attributes`; give it
-    the patch with attributes.set_rig()).
+    the patch with attributes.set_rig()) and Patterns (browse and tag a
+    patched fixture's patterns, `patterns`; give it the patch with
+    patterns.set_rig() and save what it emits).
 
     Knows nothing about DMX output: it only reports what the visible tab
     shows. Each tab has a channels_changed(int, list) signal, resend() and
@@ -51,6 +54,8 @@ class DMXTesterWindow(QWidget):
         self._add_tab(self.channels, 'Channels')
         self.attributes = AttributeTester()
         self._add_tab(self.attributes, 'Attributes')
+        self.patterns = PatternLibraryTab()
+        self._add_tab(self.patterns, 'Patterns')
 
         self.resize(self.channels.sizeHint().width() + 24, HEIGHT)
 

@@ -13,7 +13,8 @@ from ..core.safety import EmergencyStop
 from ..engine   import AudioEngine
 from ..midi     import BLACKOUT_NOTE, MIDIOutput, KeyboardMapper
 from ..dmx      import DMXOutput, NodeDiscovery, PortAddress, node_choices
-from ..fixtures import FixtureLibrary, Patch
+from ..fixtures import Binding, FixtureLibrary, Patch, Vocabulary
+from ..fixtures.library import VOCABULARY_FILE
 from .                import style, theme
 from .spectrum_widget import SpectrumWidget
 from .control_panel   import ControlPanel
@@ -36,6 +37,8 @@ class MainWindow(QWidget):
     The fixture library (your patch, profiles and bindings, from the
     fixtures folder next to the settings file) is shown in Settings → DMX,
     re-read each time Settings opens, and the patch is saved on every edit.
+    Tags made in the tester's Patterns tab are saved to your copy of the
+    fixture type's binding (and new categories to your vocabulary).
 
     On an unhandled exception the emergency stop (`safety`, made by main())
     blacks out DMX and, in MIDI mode, sends all notes off and, once per MIDI
@@ -344,7 +347,9 @@ class MainWindow(QWidget):
         problems = [str(problem) for problem in library.problems]
         fixtures.set_file_problems(problems)
         if self._dmx_tester is not None:
-            self._dmx_tester.attributes.set_rig(library.rig(), library.vocabulary)
+            rig = library.rig()
+            self._dmx_tester.attributes.set_rig(rig, library.vocabulary)
+            self._dmx_tester.patterns.set_rig(rig, library.vocabulary)
         for problem in problems:
             if problem not in self._logged_fixture_problems:
                 self._logged_fixture_problems.add(problem)
@@ -356,6 +361,34 @@ class MainWindow(QWidget):
         except OSError as e:
             log.error(f"Fixtures: couldn't save {self.library.folder / 'patch.json'} ({e.strerror or e})")
         self._show_fixtures()
+
+    def _on_binding_edited(self, binding: Binding, change: str):
+        """The Patterns tab changed a type's tags: save your copy of its binding."""
+        path = self.library.folder / 'bindings' / f'{binding.key}.json'
+        try:
+            self.library.save_binding(binding)
+        except (OSError, ValueError, RuntimeError) as e:
+            self._save_failed(path, e)
+            return
+        log.info(f'Patterns: {change} ({binding.name}), saved to {path}')
+        self._show_fixtures()
+
+    def _on_vocabulary_edited(self, vocabulary: Vocabulary, category: str):
+        """The Patterns tab added a category: save your vocabulary."""
+        path = self.library.folder / VOCABULARY_FILE
+        try:
+            self.library.save_vocabulary(vocabulary)
+        except (OSError, RuntimeError) as e:
+            self._save_failed(path, e)
+            return
+        log.info(f'Patterns: new category "{category}", saved to {path}')
+        self._show_fixtures()
+
+    def _save_failed(self, path, error: Exception):
+        reason = (error.strerror or str(error)) if isinstance(error, OSError) else str(error)
+        log.error(f"Patterns: couldn't save {path} ({reason})")
+        if self._dmx_tester is not None:
+            self._dmx_tester.patterns.show_problem(f"Couldn't save: {reason}")
 
     def _open_fixtures_folder(self):
         folder = self.library.folder
@@ -374,8 +407,12 @@ class MainWindow(QWidget):
             tester = DMXTesterWindow(self)
             tester.channels_changed.connect(self.dmx_out.set_test_values)
             tester.closed.connect(self.dmx_out.clear_test_values)
+            tester.patterns.binding_edited.connect(self._on_binding_edited)
+            tester.patterns.vocabulary_edited.connect(self._on_vocabulary_edited)
             self._dmx_tester = tester
-            tester.attributes.set_rig(self.library.rig(), self.library.vocabulary)
+            rig = self.library.rig()
+            tester.attributes.set_rig(rig, self.library.vocabulary)
+            tester.patterns.set_rig(rig, self.library.vocabulary)
         self._dmx_tester.show()
         self._dmx_tester.raise_()
         self._dmx_tester.activateWindow()

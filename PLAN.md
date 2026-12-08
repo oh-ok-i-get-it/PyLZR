@@ -8,7 +8,7 @@ Design notes:
 
 Every task ends with:
 - `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7, 1476
-  after Task 8.
+  after Task 8, 1526 after Task 9.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 
@@ -316,7 +316,7 @@ without clicking them; look at Settings with a long audio device name.
 
 ---
 
-## Task 9 — The Patterns tab (component 11, part 2) [careful]
+## Task 9 — The Patterns tab (component 11, part 2) [careful] — DONE
 
 - Design: `docs/design/d2-patterns-tab.md` ("Part 2"), with open questions Q23–Q27 (assumptions until you decide).
 - In-depth plan: `docs/plans/task-9-patterns-tab.md`.
@@ -361,7 +361,7 @@ without clicking them; look at Settings with a long audio device name.
 - **Closing the window:** resets the tab (Power off, nothing emitted).
 
 **Verify:** `pytest tests/test_pattern_library.py tests/test_dmx_tester.py tests/test_main_window_attributes.py -q`;
-the full suite ×3 (1525); `ruff check .`; golden files unchanged; the regression table (plan §8.5); a styled
+the full suite ×3 (1526: the plan's 1525 and one more); `ruff check .`; golden files unchanged; the regression table (plan §8.5); a styled
 screenshot for review.
 
 **Hardware check (you):**

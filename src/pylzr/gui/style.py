@@ -286,6 +286,18 @@ QComboBox QAbstractItemView {{
     selection-background-color: {tint}; selection-color: {t.TEXT}; outline: 0; padding: 4px;
 }}
 
+QTreeWidget[role="list"] {{
+    background: {t.CARD}; border: 1px solid {t.BORDER}; border-radius: {t.RADIUS}px;
+    color: {t.TEXT}; font-size: {t.SIZE_LABEL}px; outline: 0;
+}}
+QTreeWidget[role="list"]::item {{ padding: 3px 4px; }}
+QTreeWidget[role="list"]::item:hover {{ background: {t.RAISED}; }}
+QTreeWidget[role="list"]::item:selected {{ background: {mix(t.ACCENT, t.CARD, 0.18)}; color: {t.TEXT}; }}
+QTreeWidget[role="list"] QHeaderView::section {{
+    background: {t.CARD}; color: {t.TEXT_DIM}; border: none; border-bottom: 1px solid {t.BORDER};
+    padding: 3px 4px; font-size: {t.SIZE_LABEL}px;
+}}
+
 QTextEdit, QPlainTextEdit {{
     background: {t.CARD}; color: {t.TEXT};
     border: 1px solid {t.BORDER}; border-radius: {t.RADIUS_CARD}px;
