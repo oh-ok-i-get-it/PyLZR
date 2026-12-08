@@ -9,7 +9,8 @@ THIS LASER, and its own pattern channels in the untagged pattern picker.
 Nothing is in a fixture's state until you touch it: an untouched control
 shows '—' and the fixture keeps its default there. Untagged patterns (raw
 pattern-channel values) are for testing only; content asks for patterns by
-category and scales (see fixtures/renderer.py).
+category and scales (see fixtures/renderer.py). The pattern cell (and its
+untagged picker) is in pattern_cell.py.
 """
 
 from dataclasses import dataclass, field
@@ -17,18 +18,16 @@ from typing import Any
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
-    QAbstractSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSlider, QSpinBox,
-    QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSlider, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from ..fixtures import AttrKey, Kind, PatternEntry, PatternRequest, Renderer, Rig, Vocabulary
+from ..fixtures import AttrKey, Kind, Renderer, Rig, Vocabulary
 from ..fixtures.attributes import DEFAULT_LAYER
 from ..fixtures.mappings import OFF_CHOICES
-from ..fixtures.renderer import PatternChannel
-from ..fixtures.vocabulary import LEVELS, level_value
 from . import theme
-from .panel_style import label
-from .widgets import Card, ElidedComboBox, SectionTitle, set_props, set_role
+from .panel_style import attribute_label, choice_label, label
+from .pattern_cell import PatternCell
+from .widgets import Card, SectionTitle, scroll_safe, scroll_safe_combo, select_data, set_props, set_role
 
 LABEL_W   = 104     # the attribute names' column
 READOUT_W = 56      # '+100%', 'ignored' in the mono font
@@ -51,62 +50,6 @@ NOT_SHOWN   = (Kind.EVENT,)         # events (blackout) are for scenes
 _WARNING  = 'Values go out live. Keep the laser aimed safely before changing anything.'
 _EMPTY    = 'No fixtures patched yet: add one in Settings → DMX.'
 _IGNORED  = 'Ignored: another setting on the same channel wins (it comes first in the binding).'
-_NO_TAGS  = 'No tagged patterns yet: see the Patterns tab.'
-
-
-def attribute_label(name: str) -> str:
-    """'pos_x' → 'Pos X', 'x_flowing_water' → 'Flowing water'."""
-    words = name.removeprefix('x_').split('_')
-    words = [w.upper() if len(w) == 1 else w for w in words]
-    words[0] = words[0][:1].upper() + words[0][1:]
-    return ' '.join(words)
-
-
-def choice_label(option: str) -> str:
-    return option.replace('_', ' ')
-
-
-# ── Controls that leave the page scrolling ──────────────────────────────────
-# A wheel over a control only changes it once it has focus (clicked or tabbed
-# to); otherwise the page scrolls, so scrolling never moves a laser setting.
-
-class _Slider(QSlider):
-    def wheelEvent(self, event):
-        if self.hasFocus():
-            super().wheelEvent(event)
-        else:
-            event.ignore()
-
-
-class _Combo(ElidedComboBox):
-    def wheelEvent(self, event):
-        if self.hasFocus():
-            super().wheelEvent(event)
-        else:
-            event.ignore()
-
-
-class _Spin(QSpinBox):
-    def wheelEvent(self, event):
-        if self.hasFocus():
-            super().wheelEvent(event)
-        else:
-            event.ignore()
-
-
-def _combo(items: list[tuple[str, Any]], tip: str = '') -> _Combo:
-    combo = _Combo()
-    combo.setFocusPolicy(Qt.StrongFocus)
-    for text, data in items:
-        combo.addItem(text, data)
-    combo.setToolTip(tip)
-    return combo
-
-
-def _select(combo: _Combo, data: Any):
-    combo.blockSignals(True)
-    combo.setCurrentIndex(max(0, combo.findData(data)))
-    combo.blockSignals(False)
 
 
 # ── Cells: one attribute on one layer ───────────────────────────────────────
@@ -143,10 +86,9 @@ class _SliderCell(_Cell):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        self.slider = _Slider(Qt.Horizontal)
+        self.slider = scroll_safe(QSlider(Qt.Horizontal))
         self.slider.setRange(-100 if bipolar else 0, 100)
         self.slider.setPageStep(10)
-        self.slider.setFocusPolicy(Qt.StrongFocus)
         self.slider.setToolTip(tip)
         self.slider.valueChanged.connect(self._moved)
         self.readout = QLabel()
@@ -204,7 +146,7 @@ class _OptionCell(_Cell):
         self._tip = tip
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
-        self.combo = _combo([('—', None)] + [(choice_label(c), c) for c in choices], tip)
+        self.combo = scroll_safe_combo([('—', None)] + [(choice_label(c), c) for c in choices], tip)
         self.combo.currentIndexChanged.connect(lambda _index: self.changed.emit())
         row.addWidget(self.combo)
 
@@ -212,220 +154,11 @@ class _OptionCell(_Cell):
         return self.combo.currentData()
 
     def set_value(self, value: str | None):
-        _select(self.combo, value)
+        select_data(self.combo, value, fallback_row=0, quiet=True)
 
     def set_ignored(self, ignored: bool):
         set_props(self.combo, state='ignored' if ignored else '')
         self.combo.setToolTip(_IGNORED if ignored else self._tip)
-
-
-# ── The pattern cell ────────────────────────────────────────────────────────
-
-SOURCES = (('None', 'none'), ('By category', 'category'), ('By name', 'name'), ('Untagged', 'raw'))
-
-
-def _default_raw(channels: tuple[PatternChannel, ...], none: dict[str, int]) -> dict[str, int]:
-    """A first untagged pick that shows something: on each channel, the start of
-    the first segment that isn't the "no pattern" value."""
-    raw = {}
-    for channel in channels:
-        off = none.get(channel.name)
-        segment = next((s for s in channel.segments if off is None or not s.contains(off)), channel.segments[0])
-        raw[channel.name] = segment.start
-    return raw
-
-
-class _PatternCell(_Cell):
-    """One layer's pattern: none, a tagged request (by category and scales, or
-    by name), or an untagged pick of raw pattern-channel values.
-    value() is (request or None, raw values or None)."""
-
-    def __init__(self, renderer: Renderer, layer: str, vocabulary: Vocabulary):
-        super().__init__()
-        self._library = renderer.library
-        self._channels = renderer.pattern_channels(layer)
-        self._vocabulary = vocabulary
-        tagged = bool(self._library.entries)
-
-        v = QVBoxLayout(self)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(4)
-        self.source = _combo([(text, data) for text, data in SOURCES],
-                             'None: this layer is dark. By category or by name: a tagged pattern. '
-                             'Untagged: any pattern, by its channel values (for testing).')
-        for i, (_text, data) in enumerate(SOURCES):
-            if data in ('category', 'name') and not tagged:
-                self.source.model().item(i).setEnabled(False)
-                self.source.setItemData(i, _NO_TAGS, Qt.ToolTipRole)
-        self.source.currentIndexChanged.connect(self._source_changed)
-        v.addWidget(self.source)
-
-        self.pages = QStackedWidget()
-        self.pages.addWidget(QWidget())                         # none
-        self.pages.addWidget(self._category_page())
-        self.pages.addWidget(self._name_page())
-        self.pages.addWidget(self._raw_page())
-        v.addWidget(self.pages)
-
-        self.matched = QLabel()
-        set_role(self.matched, 'status')
-        self.matched.setWordWrap(True)
-        v.addWidget(self.matched)
-        self._show_page()
-
-    # pages
-
-    def _form_row(self, text: str, widget: QWidget, tip: str = '') -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
-        lbl = label(text)
-        lbl.setFixedWidth(72)
-        lbl.setToolTip(tip)
-        row.addWidget(lbl)
-        row.addWidget(widget, stretch=1)
-        return row
-
-    def _category_page(self) -> QWidget:
-        page = QWidget()
-        v = QVBoxLayout(page)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(4)
-        counts = {c: len(self._library.in_category(c)) for c in self._vocabulary.categories}
-        self.category = _combo([(f'{c} ({counts[c]})', c) for c in self._vocabulary.categories],
-                               'Tagged patterns in each category, in brackets')
-        self.category.currentIndexChanged.connect(lambda _i: self.changed.emit())
-        v.addLayout(self._form_row('Category', self.category))
-        self.levels: dict[str, _Combo] = {}
-        for scale in self._vocabulary.scales:
-            combo = _combo([('any', None)] + [(str(n), level_value(n)) for n in range(1, LEVELS + 1)],
-                           f'1 {scale.low} … {LEVELS} {scale.high}')
-            combo.currentIndexChanged.connect(lambda _i: self.changed.emit())
-            self.levels[scale.name] = combo
-            v.addLayout(self._form_row(attribute_label(scale.name), combo, f'{scale.low} … {scale.high}'))
-        return page
-
-    def _name_page(self) -> QWidget:
-        page = QWidget()
-        v = QVBoxLayout(page)
-        v.setContentsMargins(0, 0, 0, 0)
-        self.entry = _combo([(f'{e.name} ({e.category})', e.name) for e in self._library.entries])
-        self.entry.currentIndexChanged.connect(lambda _i: self.changed.emit())
-        v.addLayout(self._form_row('Pattern', self.entry))
-        return page
-
-    def _raw_page(self) -> QWidget:
-        page = QWidget()
-        v = QVBoxLayout(page)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(4)
-        self.raw_parts: dict[str, tuple[_Combo, _Spin]] = {}
-        for channel in self._channels:
-            segments = _combo([(f'{s.label} · {s.start}–{s.end}' if s.end > s.start else f'{s.label} · {s.start}', i)
-                               for i, s in enumerate(channel.segments)], f'What {channel.name} does')
-            spin = _Spin()
-            spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
-            spin.setKeyboardTracking(False)
-            spin.setFocusPolicy(Qt.StrongFocus)
-            spin.setFixedWidth(44)
-            spin.setAlignment(Qt.AlignCenter)
-            set_role(spin, 'input')
-            spin.setToolTip(f'The DMX value sent on {channel.name}')
-            segments.currentIndexChanged.connect(lambda _i, ch=channel: self._segment_chosen(ch))
-            spin.valueChanged.connect(lambda _v: self.changed.emit())
-            row = QHBoxLayout()
-            row.setContentsMargins(0, 0, 0, 0)
-            row.setSpacing(6)
-            row.addWidget(segments, stretch=1)
-            row.addWidget(spin)
-            name = label(channel.name)
-            v.addWidget(name)
-            v.addLayout(row)
-            self.raw_parts[channel.name] = (segments, spin)
-        return page
-
-    # behaviour
-
-    def _source(self) -> str:
-        return self.source.currentData()
-
-    def _source_changed(self, _index: int):
-        if self._source() == 'raw':
-            self._set_raw(_default_raw(self._channels, dict(self._library.none)))
-        self._show_page()
-        self.changed.emit()
-
-    def _show_page(self):
-        self.pages.setCurrentIndex([data for _text, data in SOURCES].index(self._source()))
-        self.pages.setVisible(self._source() != 'none')
-
-    def _segment_chosen(self, channel: PatternChannel):
-        segments, spin = self.raw_parts[channel.name]
-        segment = channel.segments[segments.currentData()]
-        spin.blockSignals(True)
-        spin.setRange(segment.start, segment.end)
-        spin.setValue(segment.start)
-        spin.blockSignals(False)
-        self.changed.emit()
-
-    def _set_raw(self, values: dict[str, int]):
-        for channel in self._channels:
-            segments, spin = self.raw_parts[channel.name]
-            value = values[channel.name]
-            index = next(i for i, s in enumerate(channel.segments) if s.contains(value))
-            segment = channel.segments[index]
-            for widget in (segments, spin):
-                widget.blockSignals(True)
-            segments.setCurrentIndex(index)
-            spin.setRange(segment.start, segment.end)
-            spin.setValue(value)
-            for widget in (segments, spin):
-                widget.blockSignals(False)
-
-    def value(self) -> tuple[PatternRequest | None, dict[str, int] | None]:
-        source = self._source()
-        if source == 'category' and self.category.count():
-            scales = {name: combo.currentData() for name, combo in self.levels.items()
-                      if combo.currentData() is not None}
-            return PatternRequest.of(self.category.currentData(), **scales), None
-        if source == 'name' and self.entry.count():
-            return PatternRequest.entry(self.entry.currentData()), None
-        if source == 'raw':
-            return None, {name: spin.value() for name, (_segments, spin) in self.raw_parts.items()}
-        return None, None
-
-    def set_value(self, value: tuple[PatternRequest | None, dict[str, int] | None]):
-        request, raw = value if value is not None else (None, None)
-        if raw is not None:
-            source = 'raw'
-            self._set_raw(raw)
-        elif request is not None and request.name:
-            source = 'name'
-            _select(self.entry, request.name)
-        elif request is not None:
-            source = 'category'
-            _select(self.category, request.category)
-            for name, combo in self.levels.items():
-                _select(combo, request.scale_values.get(name))
-        else:
-            source = 'none'
-        _select(self.source, source)
-        self._show_page()
-
-    def set_ignored(self, ignored: bool):
-        pass                                        # a raw pick replaces the request on purpose
-
-    def set_matched(self, entry: PatternEntry | None):
-        source = self._source()
-        if source == 'none':
-            text = 'No pattern: this layer is dark.'
-        elif source == 'raw':
-            text = f'Tagged as {entry.name} ({entry.category})' if entry else 'Not tagged yet'
-        elif entry is None:
-            text = 'Nothing tagged in this category' if source == 'category' else 'Not found'
-        else:
-            text = f'Matched: {entry.name}'
-        self.matched.setText(text)
 
 
 # ── The tab ─────────────────────────────────────────────────────────────────
@@ -459,7 +192,7 @@ class AttributeTester(QWidget):
         self._vocabulary = Vocabulary()
         self._states: dict[str, _FixtureState] = {}
         self._cells: dict[AttrKey, _Cell] = {}
-        self._patterns: dict[str, _PatternCell] = {}
+        self._patterns: dict[str, PatternCell] = {}
         self._build()
         self._show_fixture(None)
 
@@ -475,7 +208,7 @@ class AttributeTester(QWidget):
         self._fixture_label = label('Fixture')
         set_role(self._fixture_label, 'label', tone='light')
         top.addWidget(self._fixture_label)
-        self._fixture = _combo([], 'Which patched fixture to drive (Settings → DMX)')
+        self._fixture = scroll_safe_combo([], 'Which patched fixture to drive (Settings → DMX)')
         self._fixture.setMinimumWidth(180)
         self._fixture.currentIndexChanged.connect(self._fixture_chosen)
         top.addWidget(self._fixture)
@@ -537,7 +270,7 @@ class AttributeTester(QWidget):
             grid = self._card(v, 'PATTERN', len(layers))
             self._row_label(grid, 0, 'Pattern', 'Which pattern each layer shows')
             for col, layer in enumerate(layers, start=1):
-                cell = _PatternCell(renderer, layer, self._vocabulary)
+                cell = PatternCell(renderer, layer, self._vocabulary)
                 cell.set_value((state.values.get(AttrKey('pattern', layer)), state.raw.get(layer)))
                 cell.changed.connect(lambda layer=layer, cell=cell: self._pattern_changed(layer, cell))
                 grid.addWidget(cell, 0, col, Qt.AlignTop)
@@ -714,7 +447,7 @@ class AttributeTester(QWidget):
         self._set(key, cell.value())
         self.resend()
 
-    def _pattern_changed(self, layer: str, cell: _PatternCell):
+    def _pattern_changed(self, layer: str, cell: PatternCell):
         request, raw = cell.value()
         self._set(AttrKey('pattern', layer), request)
         state = self._state(self.fixture())
@@ -767,7 +500,7 @@ class AttributeTester(QWidget):
     def cell(self, key: 'AttrKey | str') -> _Cell | None:
         return self._cells.get(AttrKey.parse(key))
 
-    def pattern_cell(self, layer: str = DEFAULT_LAYER) -> _PatternCell | None:
+    def pattern_cell(self, layer: str = DEFAULT_LAYER) -> PatternCell | None:
         return self._patterns.get(layer)
 
     def card_rows(self) -> dict[str, list[str]]:

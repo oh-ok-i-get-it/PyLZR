@@ -416,7 +416,7 @@ QPushButton[role="toolbar-button"]:checked {{
 
 def apply(app: QApplication) -> None:
     """Give the whole app the black look. Call before building any window:
-    pyqtgraph reads its colours when a plot is created."""
+    pyqtgraph reads its colours and antialiasing when a plot is created."""
     families = load_fonts()
     app.setStyle(QStyleFactory.create('Fusion'))
     app.setPalette(palette())
@@ -426,7 +426,7 @@ def apply(app: QApplication) -> None:
         font.setWeight(text_weight())       # rules that set only size or family keep this weight
         app.setFont(font)
     app.setStyleSheet(stylesheet())
-    pg.setConfigOptions(background=theme.BG, foreground=theme.AXIS)
+    pg.setConfigOptions(background=theme.BG, foreground=theme.AXIS, antialias=True)
     window_icon = app_icon()
     if not window_icon.isNull():
         app.setWindowIcon(window_icon)

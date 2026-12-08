@@ -32,11 +32,11 @@ suggested order of attack.
 | I2 | Cue abstraction | adopted | ROADMAP D3 prep 1; `docs/design/cue-abstraction.md` | planned | 11 |
 | I3 | Non-GUI app object | adopted | ROADMAP D3 prep 2; `docs/design/app-object.md` | planned | 12 |
 | I4 | Pull-model frame clock | adopted | ROADMAP D3 prep 3; `docs/design/frame-clock.md` | planned | 13 |
-| I5 | Split `_PatternCell` out of the tester | adopted | ROADMAP D2 remainder: component 11, part 1; PLAN task 8; `docs/design/d2-patterns-tab.md`; `docs/plans/task-8-pattern-cell.md` (also splits out `RawPatternPicker` for the Patterns tab) | planned | 9 |
-| I6 | One combo helper, `ElidedLabel` for status details | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` (status details capped at 120 px: a long audio name is clipped mid-letter today) | planned | 17 |
+| I5 | Split `_PatternCell` out of the tester | adopted | ROADMAP D2 remainder: component 11, part 1; PLAN task 8; `docs/design/d2-patterns-tab.md`; `docs/plans/task-8-pattern-cell.md` (also splits out `RawPatternPicker` for the Patterns tab) | done (commit pending review) | 9 |
+| I6 | One combo helper, `ElidedLabel` for status details | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` (status details capped at 120 px: a long audio name is clipped mid-letter today) | done (commit pending review) | 17 |
 | I7 | 1024-sample hop, 2048-sample window | folded in | ROADMAP D4 (second component); `d4-dynamic-sound-mode.md` | planned | 15 |
 | I8 | Benchmarks behind `PYLZR_BENCH=1` | adopted | ROADMAP D4 (first, before I1 and I7, so they're measured); `d4-dynamic-sound-mode.md` migration step 0 | planned | 16 |
-| I9 | Move the pyqtgraph antialias option to `style.apply` | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` | planned | 17 |
+| I9 | Move the pyqtgraph antialias option to `style.apply` | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` | done (commit pending review) | 17 |
 | I10 | Build `library.rig()` once per `_show_fixtures` | folded in | I3: ROADMAP D3 prep 2; `app-object.md` migration step 2 | planned | 17 |
 
 Items from section 5 (Plan changes) that are not P or I items:

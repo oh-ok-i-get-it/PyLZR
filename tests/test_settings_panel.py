@@ -93,7 +93,7 @@ def test_status_indicators(panel):
     panel.set_midi_status(False, 'Not connected')
     assert panel._midi_val.text() == 'Not connected'
     panel.set_audio_status(True, 'A' * 30)
-    assert panel._audio_val.text() == 'A' * 24 + '…'
+    assert panel._audio_val.text() == 'A' * 30            # the full text; it's shortened to fit when shown
     panel.set_diagnostics(21.4, 3)
     assert panel._diag_fps.text() == '21 fps' and panel._diag_overflow.text() == '3'
 
@@ -135,8 +135,10 @@ def test_dmx_status_dot(panel, state, colour):
 def test_long_dmx_status_is_shortened_with_full_tooltip(panel):
     detail = 'via 192.168.176.169 — check cable / IP'
     panel.set_dmx_status('warning', detail)
-    assert panel._dmx_val.text() == detail[:22] + '…'
-    assert panel._dmx_val.toolTip() == detail
+    panel.show()
+    assert panel._dmx_val.text() == detail == panel._dmx_val.toolTip()
+    assert panel._dmx_val.shown_text().endswith('…')
+    panel.hide()
 
 
 def test_dmx_status_defaults_to_off(panel):
@@ -187,4 +189,27 @@ def test_audio_status_reason_is_the_tooltip(panel):
     assert panel._audio_dot.styleSheet() == _IND_OFF
     assert panel._audio_val.toolTip() == 'busy' and panel._audio_dot.toolTip() == 'busy'
     panel.set_audio_status(True, 'Mic')
-    assert panel._audio_val.toolTip() == ''
+    assert panel._audio_val.toolTip() == 'Mic'          # no reason: the full name
+    assert panel._audio_dot.toolTip() == ''
+
+
+# ── Status details (I6) ──────────────────────────────────────────────────────
+
+def test_status_details_fit_their_columns(styled_app):
+    from pylzr.gui.settings_panel import DETAIL_W
+    panel = SettingsPanel()
+    long_name = 'Focusrite USB Audio (Scarlett 2i2 4th Gen) with a much longer name'
+    panel.set_audio_status(True, long_name)
+    panel.set_midi_status(True, 'PyLZR-MIDI (virtual)')
+    panel.set_dmx_status('sending', 'via 10.201.6.50')
+    panel.show()
+    styled_app.processEvents()
+    audio, midi, dmx = panel._audio_val, panel._midi_val, panel._dmx_val
+    assert midi.shown_text() == 'PyLZR-MIDI (virtual)' and dmx.shown_text() == 'via 10.201.6.50'
+    assert audio.text() == long_name == audio.toolTip() and audio.shown_text().endswith('…')
+    assert all(label.width() <= DETAIL_W for label in (audio, midi, dmx))
+    assert audio.geometry().right() < panel._midi_dot.geometry().left()
+    assert midi.geometry().right() < panel._dmx_dot.geometry().left()
+    assert dmx.mapTo(panel, dmx.rect().bottomRight()).x() < panel.width()
+    panel.hide()
+    panel.deleteLater()

@@ -7,8 +7,8 @@ Design notes:
 - Tasks 8–9 (component 11, the Patterns tab): `docs/design/d2-patterns-tab.md`.
 
 Every task ends with:
-- `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7; about
-  1476 expected after Task 8.
+- `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7, 1476
+  after Task 8.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 
@@ -276,7 +276,7 @@ tests/test_main_window.py tests/test_main_window_dmx.py -q`; full suite ×3 (145
 
 ---
 
-## Task 8 — The pattern cell on its own, one wheel guard, one combo helper (I5, I6, I9) [careful]
+## Task 8 — The pattern cell on its own, one wheel guard, one combo helper (I5, I6, I9) [careful] — DONE
 
 Component 11, part 1: a refactor with no new behaviour, so the Patterns tab starts from reusable pieces.
 - Design: `docs/design/d2-patterns-tab.md` ("Part 1").
@@ -285,7 +285,7 @@ Component 11, part 1: a refactor with no new behaviour, so the Patterns tab star
 **Files:**
 - New: `src/pylzr/gui/pattern_cell.py` (`PatternCell`, `RawPatternPicker`, `default_raw`).
 - Changed:
-  - `gui/attribute_tester.py`: from 789 to about 560 lines;
+  - `gui/attribute_tester.py`: from 789 to 522 lines;
   - `gui/widgets.py`: `scroll_safe`, `scroll_safe_combo`, `fill_combo`, `select_data`;
   - `gui/panel_style.py`: `attribute_label`, `choice_label`;
   - `gui/settings_panel.py`;
@@ -310,7 +310,7 @@ Component 11, part 1: a refactor with no new behaviour, so the Patterns tab star
   (virtual)' and 'via 10.201.6.50' stay whole beside it. Today's dropdown name cutting (32 characters) is unchanged.
 - `style.apply` sets antialiasing, and building a `SpectrumWidget` changes no global option.
 
-**Verify:** the targeted tests in plan §7.3; the full suite ×3 (about 1476); `ruff check .`; golden files unchanged;
+**Verify:** the targeted tests in plan §7.3; the full suite ×3 (1476); `ruff check .`; golden files unchanged;
 the regression table (plan §7.6); the screenshots (plan §7.1–2). Manual (you): scroll over the Attributes tab's controls
 without clicking them; look at Settings with a long audio device name.
 

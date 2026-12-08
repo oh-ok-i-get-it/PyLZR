@@ -1,6 +1,6 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
-    QFrame, QSlider, QPushButton, QProgressBar,
+    QFrame, QSlider, QPushButton, QProgressBar, QSizePolicy,
 )
 from PyQt5.QtCore import Qt, QSize, pyqtSignal
 from ..analysis import FFTWorker
@@ -8,9 +8,11 @@ from ..core import CONTROL_MODES
 from . import style, theme
 from .dmx_settings import DMXSettings
 from .panel_style import label, pad, section
-from .widgets import ElidedComboBox, set_props, set_role
+from .widgets import ElidedComboBox, ElidedLabel, fill_combo, select_data, set_props, set_role
 
 _W = 560  # panel width — wide enough for 3 columns
+NAME_CHARS = 32  # longer device and port names are cut in the open list (full name as tooltip)
+DETAIL_W = 120   # each status detail's most room: the three fit the 560 px panel with their dots and names
 
 # The panel, readouts, meter and CLIP badge use style roles (gui/style.py).
 # The status dots keep inline styles: tests read their colours.
@@ -70,32 +72,6 @@ def _labeled_control(label_text: str, readout: QLabel | None,
     v.addLayout(hdr)
     v.addWidget(control)
     return v
-
-
-def _fill_combo(combo: QComboBox, items: list[tuple[str, object]],
-                current: object = None, fallback_row: int = -1):
-    """Replace combo items without emitting signals.
-
-    items are (label, value) pairs; each value is stored on its item and read
-    back with combo.itemData(). Labels over 32 characters are cut to keep the
-    open list a sensible width; the full label is the item's tooltip. Selects
-    the item whose value == current, else fallback_row (-1 = none).
-    """
-    combo.blockSignals(True)
-    combo.clear()
-    for text, value in items:
-        combo.addItem(text if len(text) <= 32 else text[:30] + '…', value)
-        combo.setItemData(combo.count() - 1, text, Qt.ToolTipRole)
-    row = combo.findData(current) if current is not None else -1
-    combo.setCurrentIndex(row if row >= 0 else fallback_row)
-    combo.blockSignals(False)
-
-
-def _select_data(combo: QComboBox, value: object):
-    """Select the item whose value is `value` (emits if the selection changes)."""
-    row = combo.findData(value)
-    if row >= 0:
-        combo.setCurrentIndex(row)
 
 
 # ── Main class ────────────────────────────────────────────────────────────────
@@ -182,8 +158,10 @@ class SettingsPanel(QWidget):
         )):
             dot = _dot()
             setattr(self, dot_attr, dot)
-            val = QLabel('—')
+            val = ElidedLabel('—')
             set_role(val, 'detail')
+            val.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)   # its text's width, up to DETAIL_W
+            val.setMaximumWidth(DETAIL_W)
             setattr(self, val_attr, val)
 
             grp = QHBoxLayout()
@@ -374,7 +352,7 @@ class SettingsPanel(QWidget):
         the user picks an item. Names too long to show end in '…'."""
         combo = ElidedComboBox()
         combo.setPlaceholderText(placeholder)
-        _fill_combo(combo, list(items), fallback_row=0)
+        fill_combo(combo, list(items), fallback_row=0, max_chars=NAME_CHARS)
 
         def forward(row: int):
             if row >= 0:
@@ -396,39 +374,39 @@ class SettingsPanel(QWidget):
     # ── Public setters ────────────────────────────────────────────────────
 
     def set_audio_status(self, connected: bool, detail: str = '', reason: str = ''):
-        """reason: why there is no audio, as the tooltip (e.g. no input device, P6)."""
+        """reason: why there is no audio, as the tooltip (e.g. no input device, P6);
+        without one the tooltip is the full detail (it's shortened to fit)."""
         self._audio_dot.setStyleSheet(_IND_ON if connected else _IND_OFF)
         text = detail or ('OK' if connected else 'Error')
-        self._audio_val.setText(text[:24] + ('…' if len(text) > 24 else ''))
-        self._audio_val.setToolTip(reason)
+        self._audio_val.setText(text)                # shortened to its width; the full text is the tooltip
+        self._audio_val.setToolTip(reason or text)
         self._audio_dot.setToolTip(reason)
 
     def set_midi_status(self, connected: bool, port_name: str = ''):
         self._midi_dot.setStyleSheet(_IND_ON if connected else _IND_OFF)
         text = port_name or ('OK' if connected else 'Error')
-        self._midi_val.setText(text[:22] + ('…' if len(text) > 22 else ''))
+        self._midi_val.setText(text)
 
     def set_dmx_status(self, state: str = 'off', detail: str = 'Off'):
         """state: a DMXOutput status — 'off' | 'connected' | 'sending' | 'warning' | 'error'.
         Long details are shortened; the full text is in the tooltip."""
         self._dmx_dot.setStyleSheet(_DMX_DOTS[state])
-        self._dmx_val.setText(detail[:22] + ('…' if len(detail) > 22 else ''))
-        self._dmx_val.setToolTip(detail)
+        self._dmx_val.setText(detail)
 
     def set_control_mode(self, mode: str):
-        _select_data(self._mode_combo, mode)
+        select_data(self._mode_combo, mode)
 
     def set_audio_devices(self, devices: list[tuple[int, str]], current_index: int | None):
         """devices are (PyAudio index, name); an unknown current selects the
         first; None (no input open) selects nothing, so picking any device,
         the first included, opens it."""
         self._device_combo.setPlaceholderText('Choose a device' if devices else 'No devices found')
-        _fill_combo(self._device_combo, [(name, idx) for idx, name in devices],
-                    current_index, fallback_row=0 if current_index is not None else -1)
+        fill_combo(self._device_combo, [(name, idx) for idx, name in devices],
+                   current_index, fallback_row=0 if current_index is not None else -1, max_chars=NAME_CHARS)
 
     def set_midi_ports(self, ports: list[str], current: str | None):
         """current=None leaves nothing selected (no port open)."""
-        _fill_combo(self._midi_combo, [(port, port) for port in ports], current)
+        fill_combo(self._midi_combo, [(port, port) for port in ports], current, max_chars=NAME_CHARS)
 
     def set_level(self, peak: float, clipping: bool = False):
         self._level_bar.setValue(int(peak * 100))
@@ -445,10 +423,10 @@ class SettingsPanel(QWidget):
         self._smooth_slider.setValue(round(value * 100))
 
     def set_fft_window(self, name: str):
-        _select_data(self._window_combo, name)
+        select_data(self._window_combo, name)
 
     def set_log_level(self, level: str):
-        _select_data(self._log_combo, level)
+        select_data(self._log_combo, level)
 
     def sync_sound_mode(self, is_on: bool):
         self._sm_btn.blockSignals(True)

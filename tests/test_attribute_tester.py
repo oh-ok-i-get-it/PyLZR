@@ -9,9 +9,10 @@ import el400
 import pytest
 from PyQt5.QtCore import QPoint, QPointF, Qt
 from PyQt5.QtGui import QWheelEvent
-from shipped import GRUOLIN, renderer
+from PyQt5.QtWidgets import QApplication
+from shipped import GRUOLIN, renderer, tagged_gruolin
 
-from pylzr.fixtures import AttrKey, Kind, Patch, PatchEntry, PatternEntry, PatternRequest, Rig, compile_fixture
+from pylzr.fixtures import AttrKey, Kind, Patch, PatchEntry, PatternRequest, Rig
 from pylzr.fixtures.mappings import OFF_CHOICES
 from pylzr.gui import AttributeTester
 from pylzr.gui.attribute_tester import EXTRAS_CARD, attribute_label
@@ -25,14 +26,6 @@ LASERS = {
 def make_rig(*entries, renderers=None):
     renderers = renderers or {GRUOLIN: renderer(), el400.KEY: el400.renderer()}
     return Rig(Patch(tuple(PatchEntry(*e) for e in entries)), renderers)
-
-
-def tagged_gruolin():
-    base = renderer().resolved
-    library = base.binding.patterns.with_entry(
-        PatternEntry('tunnel 3', {'Pattern Group': 64, 'Pattern Selection': 15}, 'tunnel', {'energy': 0.8}))
-    library = library.with_entry(PatternEntry('calm line', {'Pattern Group': 0, 'Pattern Selection': 6}, 'line'))
-    return compile_fixture(base.binding.with_patterns(library), base.profile)
 
 
 @pytest.fixture
@@ -276,12 +269,27 @@ def test_set_rig_sends_only_while_shown(tab, sent):
     tab.hide()
 
 
-def test_scrolling_over_a_control_does_not_change_it(tab, gruolins):
-    slider = tab.cell('size').slider
-    event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(0, 120), Qt.NoButton, Qt.NoModifier,
-                        Qt.NoScrollPhase, False)
-    slider.wheelEvent(event)
-    assert slider.value() == 0 and not event.isAccepted() and tab.state() == {}
+def _control(tab, which):
+    if which == 'size slider':
+        return tab.cell('size').slider, lambda w: w.value()
+    if which == 'option combo':
+        return tab.cell('color').combo, lambda w: w.currentIndex()
+    cell = tab.pattern_cell('a')
+    cell.source.setCurrentIndex(3)                                          # Untagged
+    return cell.raw_parts['Pattern Selection'][1], lambda w: w.value()
+
+
+@pytest.mark.parametrize('which', ['size slider', 'option combo', 'untagged spin'])
+def test_scrolling_over_a_control_does_not_change_it(tab, gruolins, which):
+    """Sent through Qt (QApplication.sendEvent), so the wheel filter sees it."""
+    widget, read = _control(tab, which)
+    before, state, raw = read(widget), tab.state(), tab.raw_patterns()
+    for delta in (120, -120):
+        event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(0, delta), Qt.NoButton,
+                            Qt.NoModifier, Qt.NoScrollPhase, False)
+        QApplication.sendEvent(widget, event)
+        assert not event.isAccepted()
+    assert read(widget) == before and tab.state() == state and tab.raw_patterns() == raw
 
 
 def test_labels():

@@ -8,12 +8,33 @@ plan as `f8a2e06`, Task 7 as `4db39f7`), the audit as `ffc3c35`.
 **Task 7 (P6, start without an input device) is committed as `4db39f7`.** Suite: 1451 passed (1428 + 23, as
 planned). That completes D2.5 (Tasks 1–7).
 
-**Component 11 is planned, not committed.** What's new:
-- `docs/design/d2-patterns-tab.md`: both parts, with open questions Q23–Q27.
-- `docs/plans/task-8-pattern-cell.md`: part 1 in depth (I5, I6, I9).
-- `PLAN.md`: Tasks 8 and 9.
+Component 11 is planned (`a4f7465`): `docs/design/d2-patterns-tab.md` (open questions Q23–Q27),
+`docs/plans/task-8-pattern-cell.md`, PLAN Tasks 8 and 9.
 
-Task 9's in-depth plan comes after Task 8 is committed.
+**Task 8 (component 11 part 1: I5, I6, I9) is built, not committed.** Suite: 1476 passed (1451 + 25, as planned).
+
+What changed (Task 8), as in `docs/plans/task-8-pattern-cell.md` §2:
+- New `gui/pattern_cell.py`: `PatternCell` (was the tester's `_PatternCell`), `RawPatternPicker` (its untagged
+  picker as a widget, for Task 9's browser), `default_raw`, `SOURCES`, `NO_TAGS`.
+- `gui/widgets.py`: `scroll_safe` (one wheel event filter instead of three subclasses), `scroll_safe_combo`,
+  `fill_combo`, `select_data`.
+- `gui/panel_style.py`: `attribute_label`, `choice_label` (moved; still importable from `attribute_tester`).
+- `gui/attribute_tester.py`: 789 → 522 lines.
+- `gui/settings_panel.py`: the shared combo helpers (`NAME_CHARS = 32`); the Audio In / MIDI / DMX details are
+  `ElidedLabel`s capped at `DETAIL_W = 120` px. The Audio In tooltip is the reason, else the full name.
+- I9: `antialias=True` set in `style.apply`, no longer in `SpectrumWidget`; `styled_app` restores it.
+- Tests: new `test_pattern_cell.py`; sections in `test_widgets.py`, `test_settings_panel.py`, `test_style.py`,
+  `test_spectrum_widget.py`; the wheel test in `test_attribute_tester.py` now sends through Qt over three controls;
+  `tagged_gruolin()` moved to `tests/shipped.py`.
+
+Results (Task 8):
+- `pytest -q`: 1476 passed, three runs in a row (12.65 s, 12.56 s, 12.50 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- Screenshots (plan §7.1–2): the Attributes tab is pixel-identical before and after in all four states. The Settings
+  panel differs only around the DMX status: the new labels are 2 px wider than the old, so the DMX group sits 1 px
+  further left.
+- Regression table (plan §7.6): all 13 rows caught (`scratchpad/regress8.py`); every file restored byte for byte.
+- Manual checks (plan §7.7) **not run**: scrolling over the Attributes tab's controls, a long audio name in Settings.
 
 What changed (Task 7), as in `docs/plans/task-7-no-input-device.md` §2:
 - `audio_input.py`: a failed open at construction (no device, busy, PortAudio failing to start) leaves no stream,
@@ -113,8 +134,8 @@ Results (Task 3):
 
 ## Next task
 
-Build Task 8 (`docs/plans/task-8-pattern-cell.md`), after review of the component 11 plan. In particular, review
-Q23–Q27 in `docs/design/d2-patterns-tab.md`: they shape Task 9, not Task 8.
+Review Task 8 (built, not committed; items 21–24 below). Then write Task 9's in-depth plan
+(`docs/plans/task-9-patterns-tab.md`); review Q23–Q27 in `docs/design/d2-patterns-tab.md` first, since they shape it.
 
 Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Also still open, per
 "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
@@ -175,3 +196,14 @@ prep refactors, in the order in `ROADMAP.md`.
     user to press) reopens the device stopped. The design's "capture wanted" state fixes it (plan §1, test #8).
 20. Task 7, small additions to the plan: after a failed rescan the status tooltip also gives the reason (as for
     "No input device"), and the Settings dot gets the same tooltip as the status text. Nothing else differed.
+21. Task 8: `attribute_tester.py` came out at 522 lines (the plan estimated about 560). `pattern_cell.py` has a
+    small `_quiet_select` helper for the cell's four quiet selections.
+22. Task 8, regression row "PatternCell.set_value selects its source with signals": the plan names #17–20, but the
+    `none` case can't catch it (the source is already None, so nothing changes or emits). The row checks the other
+    three, which fail.
+23. Task 8: the new wheel test sends a step each way (up and down) rather than one, so a guard that only blocks one
+    direction would be caught too.
+24. **Found, not changed (pre-existing):** `tests/test_widgets.py` run on its own fails
+    `test_elided_combo_shortens_only_what_does_not_fit` and `test_elided_combo_shows_its_placeholder`, also at
+    `a4f7465` before Task 8 (checked with the changes stashed). They pass in the full suite: they depend on a font
+    or style an earlier test leaves behind. Worth fixing separately, e.g. by giving them `styled_app`.

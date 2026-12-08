@@ -136,3 +136,7 @@ def test_text_is_medium_weight_in_both_fonts(styled_app):
     db = QFontDatabase()
     for family in (theme.UI_FONT, theme.MONO_FONT):
         assert 'Medium' in db.styles(family), family
+
+
+def test_antialiasing_is_set_with_the_other_plot_options(styled_app):
+    assert pg.getConfigOption('antialias') is True

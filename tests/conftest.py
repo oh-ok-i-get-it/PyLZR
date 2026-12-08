@@ -50,15 +50,15 @@ def styled_app(qapp):
 
     from pylzr.gui import style
     saved = (qapp.style().objectName(), qapp.palette(), qapp.font(), qapp.styleSheet(),
-             pg.getConfigOption('background'), pg.getConfigOption('foreground'))
+             pg.getConfigOption('background'), pg.getConfigOption('foreground'), pg.getConfigOption('antialias'))
     style.apply(qapp)
     yield qapp
-    name, palette, font, sheet, background, foreground = saved
+    name, palette, font, sheet, background, foreground, antialias = saved
     qapp.setStyleSheet(sheet)
     qapp.setStyle(name)
     qapp.setPalette(palette)
     qapp.setFont(font)
-    pg.setConfigOptions(background=background, foreground=foreground)
+    pg.setConfigOptions(background=background, foreground=foreground, antialias=antialias)
 
 
 @pytest.fixture(autouse=True)
