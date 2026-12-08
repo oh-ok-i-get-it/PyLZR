@@ -2,11 +2,15 @@
 
 ## Current state
 
-Branch `hayden/components-pt3`. Tasks 1–5 are committed (Task 5 as `211618f`), the audit as `ffc3c35`, and the audit
-decisions plus the Task 6 plan as `6f7ab48` (the two docs changes this file earlier called "not committed" are both in
-that commit).
+Branch `hayden/components-pt3`. Tasks 1–6 are committed (Task 5 as `211618f`, Task 6 as `22d1942`), the audit as
+`ffc3c35`, and the audit decisions plus the Task 6 plan as `6f7ab48`. Baseline: `pytest -q` 1428 passed.
 
-**Task 6 (P4, audio stall) is built, not committed.** Suite: 1428 passed (1391 + 37, as planned).
+**Task 7 (P6, start without an input device) is planned, not built:** `docs/plans/task-7-no-input-device.md`. Docs
+only, not committed: the plan; `safety-phase.md` (Interfaces, a failure-mode row, Q22, migration step 7); `PLAN.md`
+Task 7 (files, change, acceptance); `docs/AUDIT.md` (P4 row gets `22d1942`, P6 row and the D2.5 row). Expected suite
+after Task 7: 1451 (23 new test ids).
+
+Task 6 notes (kept for reference):
 
 What changed (Task 6), as in `docs/plans/task-6-audio-stall.md` §3:
 - New `src/pylzr/audio/stall.py` (`StallWatch`, `StallEvent`), exported from `pylzr.audio`.
@@ -79,8 +83,8 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 6 (built, not committed), in particular ASSUMPTION(Q21) and the deviations 15–17 below. Then plan Task 7
-(P6, start without an input device: `docs/plans/task-7-no-input-device.md`) and build it. Per "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
+Review the Task 7 plan, in particular ASSUMPTION(Q22) (item 18 below) and the fix it folds in (item 19), then build
+it. Per "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
 the Gruolin is lit; pull the node's cable, then plug it back; note what the CR011R does without DMX (hold or dark) and
 record it in the README's DMX section. (2) Then the D2 remainder (component 11 starting with I5, then 12), then the D3
 prep refactors, in the order in `ROADMAP.md`.
@@ -130,3 +134,9 @@ prep refactors, in the order in `ROADMAP.md`.
     closes its port at the end: otherwise its last Note OFF, still pending, lands in the next test's MIDI log.
 17. Task 6: new test sections were appended at the end of each test file rather than at the line numbers the plan
     gave. `stall.py` and `test_stall.py` use CRLF like the rest of the working tree.
+18. **Task 7, to confirm: ASSUMPTION(Q22)**: at startup, a saved input device that exists but can't be opened falls
+    back to the system default (with a WARNING), as rescan already does; PyLZR starts with no input only if the
+    default fails too. The alternative is to start with no input and say so.
+19. **Task 7 folds in a fix found while planning:** `switch_device` / `refresh_devices` reopen the new stream only if
+    the old one `is_active`. After a WASAPI unplug PortAudio ends the stream, so ↻ (which Task 6's warning tells the
+    user to press) reopens the device stopped. The design's "capture wanted" state fixes it (plan §1, test #8).

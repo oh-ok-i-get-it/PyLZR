@@ -218,20 +218,25 @@ SPACE.
 
 ## Task 7 — Start without an input device (P6) [careful]
 
-**Files:** `src/pylzr/audio/audio_input.py:29-44` (`__init__`), `:92-126` (`start`, `stop`, `switch_device`,
-`refresh_devices`), `:146-150` (`close`); `src/pylzr/engine.py` (skip the stall check with no stream);
-`src/pylzr/gui/main_window.py:113`, `:194-195`, `:246-262` (`_show_audio_device` and its callers);
-`src/pylzr/gui/settings_panel.py` (`set_audio_devices` with an empty list); `tests/fakes/pyaudio.py` (no default
-device when there are no inputs, as PortAudio does); tests in `tests/test_audio_input.py`
-(`test_failed_open_releases_portaudio` changes), `tests/test_engine.py`, `tests/test_main_window.py`.
-Implementation plan: written after Task 6 is reviewed (`docs/plans/task-7-no-input-device.md`).
+**Files:** `src/pylzr/audio/audio_input.py:15-150` (`__init__`, new `_open_preferred` / `_device_label` /
+`_set_no_input` / `is_open`, `_open`, `start`, `stop`, `switch_device`, `refresh_devices`, `get_input_devices`,
+`close`); `src/pylzr/engine.py:247` (skip the stall check with no stream), docstring;
+`src/pylzr/gui/main_window.py:116`, `:196-199`, `:250-266` (`_show_audio_device` and its callers), docstring;
+`src/pylzr/gui/settings_panel.py:398-401` (`set_audio_status` reason tooltip), `:418-421` (`set_audio_devices` with
+nothing open); `tests/fakes/pyaudio.py` (no default device when there are no inputs, `fail_init`); tests in
+`tests/test_audio_input.py` (two existing tests change), `tests/test_engine.py`, `tests/test_settings_panel.py`,
+`tests/test_main_window.py`, `tests/test_main_window_dmx.py`; `README.md`. Implementation plan:
+`docs/plans/task-7-no-input-device.md`.
 
 **Change:** `AudioInput.__init__` no longer raises when no input can be opened (no device, device busy, PortAudio
 fails to start): it logs a WARNING with the reason, keeps `_stream = None`, `device_name = None`, `error = <reason>`.
 `start()`/`stop()` record whether capture is wanted; `switch_device()` and `refresh_devices()` work from that state
 and start the new stream if capture is wanted. The engine skips the stall check while no stream is open. The window
-shows "No input device" (dot red) and an empty device list; keyboard cues, MIDI, DMX and the tester all work. No
-automatic retry (design Q20): ↻ opens a device plugged in later.
+shows "No input device" (dot red, the reason as tooltip) and the device list with nothing selected; keyboard cues,
+MIDI, DMX and the tester all work. No automatic retry (design Q20): ↻ opens a device plugged in later, and looks for
+the saved device first. A saved device that can't be opened falls back to the default (ASSUMPTION(Q22)). Switch and
+rescan start the new stream when capture is wanted, also after PortAudio ended the old one (today they reopen it
+stopped).
 
 **Acceptance:**
 - With no input devices (fake), the window opens, the dot is red with "No input device", one WARNING names the
@@ -241,9 +246,11 @@ automatic retry (design Q20): ↻ opens a device plugged in later.
 - Choosing a device from the no-input state opens and captures it.
 - No stall warning while there's no stream; a stall is still detected once a stream is open.
 - Closing the window from the no-input state releases PortAudio and the FFT thread.
-- The saved `audio/device` isn't overwritten by a start with no device.
+- The saved `audio/device` isn't overwritten by a start with no device, and ↻ reopens it once it's plugged in.
+- A busy saved device falls back to the default (Q22); a stream PortAudio ended is reopened capturing.
 
-**Verify:** `pytest tests/test_audio_input.py tests/test_engine.py tests/test_main_window.py -q`; full suite ×3;
+**Verify:** `pytest tests/test_audio_input.py tests/test_engine.py tests/test_settings_panel.py
+tests/test_main_window.py tests/test_main_window_dmx.py -q`; full suite ×3 (1451); the regression table (plan §7);
 `ruff check .`. Manual (you): start PyLZR with every input disabled in the OS sound settings; then enable one and ↻.
 
 ---

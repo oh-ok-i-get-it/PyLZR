@@ -18,9 +18,9 @@ suggested order of attack.
 | P1 | Exception hook and emergency stop | adopted | ROADMAP D2.5; PLAN task 3; `docs/design/safety-phase.md`; `docs/plans/task-3-emergency-stop.md` | done (`efa64b9`, review follow-up `c5a2601`) | 3 |
 | P2 | Blackout before anything that can block on exit | adopted | ROADMAP D2.5; PLAN task 1; `safety-phase.md` | done (`fdf17d1`) | 1 |
 | P3 | Send the blackout three times | adopted | ROADMAP D2.5; PLAN task 2; `safety-phase.md` (Q5 assumption) | done (`25e92de`) | 2 |
-| P4 | Detect an audio stall | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 6; `safety-phase.md` (Q15–Q20 decided, Q21 SPACE rule an assumption); `docs/plans/task-6-audio-stall.md`; answers `d4-dynamic-sound-mode.md` Q4; stall in DMX once scenes exist: `d3-scenes.md` Q6 | done (commit pending review; Q21 still an assumption) | 6 |
+| P4 | Detect an audio stall | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 6; `safety-phase.md` (Q15–Q20 decided, Q21 SPACE rule an assumption); `docs/plans/task-6-audio-stall.md`; answers `d4-dynamic-sound-mode.md` Q4; stall in DMX once scenes exist: `d3-scenes.md` Q6 | done (`22d1942`; Q21 still an assumption) | 6 |
 | P5 | Debounced settings writes | adopted | ROADMAP D2.5; PLAN task 4; `safety-phase.md`; `docs/plans/task-4-debounced-settings.md` | done (`37c8dc0`) | 4 |
-| P6 | Start without an input device | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 7; `safety-phase.md` (Q20 assumption); `app-object.md` failure modes | planned | 7 |
+| P6 | Start without an input device | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 7; `safety-phase.md` (Q20 decided, Q22 saved-device fallback an assumption); `docs/plans/task-7-no-input-device.md`; `app-object.md` failure modes | planned (plan written 8 Dec, awaiting review) | 7 |
 | P7 | Cue logic before display redraws | adopted | ROADMAP D2.5; PLAN task 5; `safety-phase.md` | done (`211618f`) | 5 |
 | P8 | Bound the chunk queue | folded in | ROADMAP D4 (with I1); `d4-dynamic-sound-mode.md` migration step 1 (queue bound in the analysis worker, as I1 supersedes it) | planned | 8 |
 | P9 | Commit the roadmap | adopted | `ROADMAP.md` | done (`27823d5`) | 10 |
@@ -43,7 +43,7 @@ Items from section 5 (Plan changes) that are not P or I items:
 
 | # | Change | Decision | Where | Status |
 |---|---|---|---|---|
-| 1 | Insert D2.5 before component 11 | adopted for P1, P2, P3, P5, P7, P4, P6; P8 folded into D4 | ROADMAP D2.5; PLAN tasks 1–7 | in progress: tasks 1–6 done, 7 next |
+| 1 | Insert D2.5 before component 11 | adopted for P1, P2, P3, P5, P7, P4, P6; P8 folded into D4 | ROADMAP D2.5; PLAN tasks 1–7 | in progress: tasks 1–6 done, 7 planned |
 | 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7"; ROADMAP D2 remainder and D2.5 | planned |
 | 3 | Component 12 adds `docs/ROADMAP.md` | adopted | ROADMAP D2 remainder | done (`27823d5`) |
 | 4 | D3 prep first: I2, I3, I4 | adopted | ROADMAP D3 prep | planned |

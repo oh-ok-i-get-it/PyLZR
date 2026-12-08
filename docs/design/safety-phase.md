@@ -94,11 +94,15 @@ def update_mode(self)           # Task 6: the SPACE cue goes out with skip_if_la
 def reset(self) -> None         # today's private _reset(), made public: drop the partly filled window
 
 # src/pylzr/audio/audio_input.py  (P6, Task 7)
-def __init__(...)               # no longer raises when no input can be opened: logs it, _stream None, device_name None
+def __init__(...)               # no longer raises when no input can be opened: logs it, _stream None, device_name None;
+                                # a saved device that can't be opened falls back to the default first (Q22)
+is_open: bool                   # a stream is open (it may be stopped)
 device_name: str | None         # None: no input open
-error: str | None               # why the last open failed (shown in Settings), None once one succeeds
+error: str | None               # why no input is open (log and Settings tooltip), None while one is
 def start(self) / stop(self)    # also record whether capture is wanted, so a stream opened later starts capturing
-def switch_device / refresh_devices   # work from the no-input state; a new stream starts if capture is wanted
+def switch_device / refresh_devices   # work from the no-input state; a new stream starts if capture is wanted (not
+                                # "if the old one was active": PortAudio may have ended it); rescan looks for the last
+                                # device opened, or the saved one if none was
 ```
 Ownership: `main()` sets up console logging, creates the `EmergencyStop`, installs the hook and registers
 `atexit.register(stop.trigger, 'exit')`, all before any Qt object exists, then passes it to `MainWindow(safety=…)`.
@@ -186,6 +190,7 @@ stall response (P4); `AudioInput` owns the no-input state (P6); the window only 
 | Console set to "Quiet" in Settings | n/a | neither line shows (the user hid everything); the dot still shows the stall |
 | Computer sleeps and wakes | n/a | the late check restarts the wait; if the stream died, the stall is declared 2 s after wake. No automatic reopen: the warning says to press ↻ (Q17) |
 | Very quiet input (chunks of near-zero samples) | quiet cue through the normal path | unchanged: it is sound, not a stall. All-zero input from a driver that keeps calling back after unplug looks the same (Q18) |
+| Saved input device busy at startup, default usable | `AudioInput.__init__` raises, the window never opens | the default opens, one WARNING; the saved setting is kept for next launch (ASSUMPTION(Q22)) |
 | No usable input device at startup (none, all busy, PortAudio fails to start) | `AudioInput.__init__` raises, the window never opens, traceback | the app opens; WARNING with the reason; audio dot red ("No input device"); keyboard cues, MIDI, DMX and the tester work; ↻ opens a device plugged in later and starts capturing (Q20) |
 
 ## Migration (each step leaves the app working)
@@ -210,7 +215,7 @@ stall response (P4); `AudioInput` owns the no-input state (P6); the window only 
    switching Control Mode to MIDI forgets. Golden unchanged. Plan: `docs/plans/task-6-audio-stall.md`.
 7. `audio_input.py`: a failed open at construction leaves no stream instead of raising; capture-wanted state;
    `switch_device`/`refresh_devices` from no stream; `main_window.py` shows "No input device"; the fake PyAudio can
-   have no input devices. Plan: written when Task 6 is done.
+   have no input devices. Plan: `docs/plans/task-7-no-input-device.md`.
 
 ## Tests
 - CI: everything above (fake sockets, fake audio, offscreen Qt). The abort case is testable because the hook replaces
@@ -326,6 +331,11 @@ None. `app-object.md` later moves the registration into the app object and forwa
   instead was rejected: it is once per MIDI enable, so a second stall hours later would send no quiet cue at all,
   and the arm lives in the window while the cue comes from the engine. Side effect: sound mode turned off and on in
   quiet music no longer resends SPACE when SPACE was the last note sent.
+
+- **Q22.** At startup, a saved device that exists but can't be opened (busy, driver error): start with no input, or
+  fall back to the default? ASSUMPTION(Q22): **fall back to the default**, with a WARNING, as rescan already does;
+  only if the default fails too does PyLZR start with no input. The saved setting isn't changed, so the next launch
+  tries it again. Reversible in one place (`AudioInput._open_preferred`, constructor path).
 
 ## Later improvements
 - **Reopen the input automatically after a stall** (Q17). After a stall, try `refresh_devices()` on a back-off timer
