@@ -345,3 +345,45 @@ def test_the_check_timer_finds_a_stall_by_itself(qapp, monkeypatch):
         wait_until(lambda: not eng.audio_stalled, timeout=2)
     finally:
         eng.shutdown()
+
+
+# ── No input device (P6) ─────────────────────────────────────────────────────
+
+def no_inputs():
+    fake_pyaudio.devices[:] = [{'index': 0, 'name': 'Fake Speakers', 'maxInputChannels': 0}]
+
+
+def test_engine_runs_and_shuts_down_with_no_input(qapp):
+    no_inputs()
+    output = RecordingOutput()
+    eng = AudioEngine(output)
+    eng.start()
+    assert not eng.audio.is_open
+    eng.set_sound_mode(True)
+    assert output.notes == []
+    eng.shutdown()
+    assert fake_pyaudio.instances[-1].terminated
+    assert eng.fft_thread.isFinished()
+
+
+def test_no_stall_check_while_no_input_is_open(qapp, caplog):
+    no_inputs()
+    eng = AudioEngine(RecordingOutput())
+    try:
+        eng.start()
+        eng.clock = watch_with(eng, FakeClock())
+        statuses = []
+        eng.audio_status_changed.connect(lambda ok, detail: statuses.append((ok, detail)))
+        with caplog.at_level('WARNING', logger='pylzr'):
+            run_checks(eng, 5.0)
+            assert not eng.audio_stalled and statuses == []
+            assert messages(caplog, 'WARNING') == []
+            fake_pyaudio.devices.append({'index': 1, 'name': 'Fake Mic', 'maxInputChannels': 1})
+            assert eng.refresh_devices() is True
+            run_checks(eng, 1.9)
+            assert not eng.audio_stalled
+            run_checks(eng, 0.1)
+            assert eng.audio_stalled
+        assert statuses == [(False, 'No audio')]
+    finally:
+        eng.shutdown()

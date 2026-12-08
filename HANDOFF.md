@@ -2,13 +2,36 @@
 
 ## Current state
 
-Branch `hayden/components-pt3`. Tasks 1–6 are committed (Task 5 as `211618f`, Task 6 as `22d1942`), the audit as
-`ffc3c35`, and the audit decisions plus the Task 6 plan as `6f7ab48`. Baseline: `pytest -q` 1428 passed.
+Branch `hayden/components-pt3`. Tasks 1–6 are committed (Task 5 as `211618f`, Task 6 as `22d1942`), the Task 7
+plan as `f8a2e06`, the audit as `ffc3c35`.
 
-**Task 7 (P6, start without an input device) is planned, not built:** `docs/plans/task-7-no-input-device.md`. Docs
-only, not committed: the plan; `safety-phase.md` (Interfaces, a failure-mode row, Q22, migration step 7); `PLAN.md`
-Task 7 (files, change, acceptance); `docs/AUDIT.md` (P4 row gets `22d1942`, P6 row and the D2.5 row). Expected suite
-after Task 7: 1451 (23 new test ids).
+**Task 7 (P6, start without an input device) is built, not committed.** Suite: 1451 passed (1428 + 23, as planned).
+That completes D2.5 (Tasks 1–7).
+
+What changed (Task 7), as in `docs/plans/task-7-no-input-device.md` §2:
+- `audio_input.py`: a failed open at construction (no device, busy, PortAudio failing to start) leaves no stream,
+  `device_name` None, `error` with the reason, one WARNING; `is_open`; `start()`/`stop()` record whether capture is
+  wanted, and `switch_device`/`refresh_devices` start the new stream from that (also after PortAudio ended the old
+  one); rescan looks for the last device opened, or the saved one; a saved device that can't be opened falls back to
+  the default (ASSUMPTION(Q22)); a failed rescan leaves the no-input state.
+- `engine.py`: the stall check is skipped while no input is open.
+- `settings_panel.py`: `set_audio_status(…, reason=)` sets the tooltip; `set_audio_devices(…, None)` selects nothing,
+  placeholder "Choose a device" / "No devices found".
+- `main_window.py`: `_show_audio_device()` shows the name or "No input device" with the reason; reset always shows
+  the state; a failed rescan lists the devices with none selected (and the reason as tooltip).
+- Fake PyAudio: no default input when there is no input device; `fail_init`.
+- Tests: 23 new ids in `test_audio_input.py`, `test_engine.py`, `test_settings_panel.py`, `test_main_window.py`,
+  `test_main_window_dmx.py`; `test_failed_open_releases_portaudio` replaced, `test_failed_refresh_leaves_a_safe_object`
+  extended. README ("No microphone?"), PLAN, AUDIT.
+
+Results (Task 7):
+- `pytest -q`: 1451 passed, three runs in a row (13.04 s, 13.10 s, 13.26 s). `ruff check .`: clean. `tests/golden/`
+  unchanged.
+- Regression table (plan §7): every row checked by a script that breaks the guard, runs its tests and restores the
+  file (the `_pa` guard row split into two, `get_input_devices` and `close`); every guard's tests failed, and
+  `git diff --stat` was identical before and after.
+- Manual checks (plan §7, 1–3) **not run**: they need the machine's audio settings.
+
 
 Task 6 notes (kept for reference):
 
@@ -83,8 +106,8 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 7 plan, in particular ASSUMPTION(Q22) (item 18 below) and the fix it folds in (item 19), then build
-it. Per "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
+Review Task 7 (built, not committed), in particular ASSUMPTION(Q22) (item 18) and items 19–20 below. Then, per
+"After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
 the Gruolin is lit; pull the node's cable, then plug it back; note what the CR011R does without DMX (hold or dark) and
 record it in the README's DMX section. (2) Then the D2 remainder (component 11 starting with I5, then 12), then the D3
 prep refactors, in the order in `ROADMAP.md`.
@@ -140,3 +163,5 @@ prep refactors, in the order in `ROADMAP.md`.
 19. **Task 7 folds in a fix found while planning:** `switch_device` / `refresh_devices` reopen the new stream only if
     the old one `is_active`. After a WASAPI unplug PortAudio ends the stream, so ↻ (which Task 6's warning tells the
     user to press) reopens the device stopped. The design's "capture wanted" state fixes it (plan §1, test #8).
+20. Task 7, small additions to the plan: after a failed rescan the status tooltip also gives the reason (as for
+    "No input device"), and the Settings dot gets the same tooltip as the status text. Nothing else differed.

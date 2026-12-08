@@ -316,3 +316,18 @@ def test_an_audio_stall_leaves_dmx_alone(harness):
     after = frames()[n:]
     assert all(f[0] == 255 for f in after)
     assert bytes(512) not in after
+
+
+# ── No input device (P6) ─────────────────────────────────────────────────
+
+def test_dmx_and_the_tester_work_with_no_input_device(make_window):
+    import pyaudio as fake_pyaudio
+    fake_pyaudio.devices[:] = [{'index': 0, 'name': 'Fake Speakers', 'maxInputChannels': 0}]
+    harness = make_window()
+    w = harness.window
+    assert not w.engine.audio.is_open
+    set_mode(harness, 'DMX')
+    w.dmx_out.set_test_values(1, [255])
+    n = len(dmx_packets())
+    wait_until(lambda: len(dmx_packets()) >= n + 2)
+    assert all(f[0] == 255 for f in frames()[n:])

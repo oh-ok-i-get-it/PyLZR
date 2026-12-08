@@ -43,7 +43,9 @@ class MainWindow(QWidget):
     stopped (docs/design/safety-phase.md). If audio stops arriving, the
     engine warns in the console, the Audio In dot turns red and sound mode
     goes quiet (not the emergency stop). Neither path sends SPACE when it is
-    already the last note sent (design Q21).
+    already the last note sent (design Q21). With no input device it still
+    opens: Settings shows "No input device", and ↻ or choosing a device
+    opens one (design Q20).
 
     This class only connects things — the pipeline lives in engine.py and
     the audio/, analysis/, midi/, dmx/ and fixtures/ packages. User settings
@@ -113,7 +115,7 @@ class MainWindow(QWidget):
         self.settings_panel.hide()
 
         # Populate settings panel with live subsystem data
-        self._show_audio_device(ok=True)
+        self._show_audio_device()
         self._refresh_midi_ports()
         self.settings_panel.set_dmx_status()
         self._show_fixtures()
@@ -195,8 +197,8 @@ class MainWindow(QWidget):
 
     def _reset_settings(self):
         self._apply_settings(lambda key: DEFAULTS[key])
-        if self.engine.switch_device(None):
-            self._show_audio_device(ok=True)
+        self.engine.switch_device(None)
+        self._show_audio_device()               # the default, or what is still open (or nothing) if that failed
         default_port = self.midi_out.default_port()
         if self.midi_out.port_label != default_port:
             self._open_midi_port(default_port)
@@ -249,20 +251,27 @@ class MainWindow(QWidget):
 
     def _on_audio_device_changed(self, device_index: int):
         if self.engine.switch_device(device_index):
-            self._show_audio_device(ok=True)
+            self._show_audio_device()
             self.store.set('audio/device', self.engine.audio.device_name)
         else:
             self.settings_panel.set_audio_status(False, 'Switch failed')
 
     def _rescan_audio_devices(self):
         if self.engine.refresh_devices():
-            self._show_audio_device(ok=True)
-        else:
-            self.settings_panel.set_audio_status(False, 'Rescan failed')
+            self._show_audio_device()
+        else:                                   # no input is open now: list what's there, none selected
+            audio = self.engine.audio
+            self.settings_panel.set_audio_status(False, 'Rescan failed', reason=audio.error or '')
+            self.settings_panel.set_audio_devices(audio.get_input_devices(), None)
 
-    def _show_audio_device(self, ok: bool):
+    def _show_audio_device(self):
+        """The audio input in Settings: its name (dot green), or "No input
+        device" (dot red, the reason as tooltip), and the device list."""
         audio = self.engine.audio
-        self.settings_panel.set_audio_status(ok, audio.device_name)
+        if audio.is_open:
+            self.settings_panel.set_audio_status(True, audio.device_name)
+        else:
+            self.settings_panel.set_audio_status(False, 'No input device', reason=audio.error or '')
         self.settings_panel.set_audio_devices(audio.get_input_devices(), audio.device_index)
 
     def _refresh_midi_ports(self):

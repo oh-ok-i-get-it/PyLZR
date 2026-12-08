@@ -165,3 +165,26 @@ def test_long_names_keep_the_full_name_as_tooltip(panel):
     panel.set_audio_devices([(0, long_name)], current_index=0)
     assert panel._device_combo.itemData(0, Qt.ToolTipRole) == long_name
     assert panel._device_combo.full_text() == long_name
+
+
+# ── No input device (P6) ─────────────────────────────────────────────────────
+
+def test_no_open_device_selects_nothing(panel):
+    received = capture(panel.audio_device_changed)
+    panel.set_audio_devices([(3, 'Mic A')], None)
+    combo = panel._device_combo
+    assert combo.currentIndex() == -1 and combo.shown_text() == 'Choose a device'
+    combo.setCurrentIndex(0)
+    assert received == [3]
+    panel.set_audio_devices([], None)
+    assert combo.shown_text() == 'No devices found'
+
+
+def test_audio_status_reason_is_the_tooltip(panel):
+    from pylzr.gui.settings_panel import _IND_OFF
+    panel.set_audio_status(False, 'No input device', reason='busy')
+    assert panel._audio_val.text() == 'No input device'
+    assert panel._audio_dot.styleSheet() == _IND_OFF
+    assert panel._audio_val.toolTip() == 'busy' and panel._audio_dot.toolTip() == 'busy'
+    panel.set_audio_status(True, 'Mic')
+    assert panel._audio_val.toolTip() == ''

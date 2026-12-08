@@ -2,7 +2,7 @@
 
 Branch: `hayden/components-pt3`. Same procedure as D2: one task at a time, stop for review, commit message given.
 Design: `docs/design/safety-phase.md`. Every task ends with `pytest -q` (1318 tests before Task 3, 1391 after Task 5,
-1428 after Task 6),
+1428 after Task 6, 1451 after Task 7),
 `ruff check .`, and the golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 Tasks 6 and 7 (P4, P6) were added on 13 Nov 2026, when the audit's deferred items were decided (`docs/AUDIT.md`).
 
@@ -216,7 +216,7 @@ SPACE.
 
 ---
 
-## Task 7 — Start without an input device (P6) [careful]
+## Task 7 — Start without an input device (P6) [careful] — DONE
 
 **Files:** `src/pylzr/audio/audio_input.py:15-150` (`__init__`, new `_open_preferred` / `_device_label` /
 `_set_no_input` / `is_open`, `_open`, `start`, `stop`, `switch_device`, `refresh_devices`, `get_input_devices`,

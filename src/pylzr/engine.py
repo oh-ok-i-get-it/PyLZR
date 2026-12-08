@@ -33,7 +33,8 @@ class AudioEngine(QObject):
     order, so a busy GUI delays processing instead of losing audio.
     If chunks stop arriving for STALL_TIMEOUT_S while capturing, it warns,
     reports audio_status_changed(False, …) and, with sound mode on, sends the
-    quiet cue.
+    quiet cue. With no input open (none at startup, or a failed rescan) it
+    runs without audio and skips the stall check.
     Displays subscribe to the signals; nothing here knows about widgets.
     Call start() to begin capturing, shutdown() when done.
     """
@@ -246,6 +247,8 @@ class AudioEngine(QObject):
 
     def _check_audio(self):
         """Every STALL_CHECK_MS while started, on this (GUI) thread."""
+        if not self.audio.is_open:      # no input (P6): known and already shown, not a stall;
+            return                      # opening one restarts the watch (switch_device / refresh_devices)
         event = self._stall.check()
         if event == 'stalled':
             self._on_stalled()

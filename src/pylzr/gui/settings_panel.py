@@ -395,10 +395,13 @@ class SettingsPanel(QWidget):
 
     # ── Public setters ────────────────────────────────────────────────────
 
-    def set_audio_status(self, connected: bool, detail: str = ''):
+    def set_audio_status(self, connected: bool, detail: str = '', reason: str = ''):
+        """reason: why there is no audio, as the tooltip (e.g. no input device, P6)."""
         self._audio_dot.setStyleSheet(_IND_ON if connected else _IND_OFF)
         text = detail or ('OK' if connected else 'Error')
         self._audio_val.setText(text[:24] + ('…' if len(text) > 24 else ''))
+        self._audio_val.setToolTip(reason)
+        self._audio_dot.setToolTip(reason)
 
     def set_midi_status(self, connected: bool, port_name: str = ''):
         self._midi_dot.setStyleSheet(_IND_ON if connected else _IND_OFF)
@@ -415,10 +418,13 @@ class SettingsPanel(QWidget):
     def set_control_mode(self, mode: str):
         _select_data(self._mode_combo, mode)
 
-    def set_audio_devices(self, devices: list[tuple[int, str]], current_index: int):
-        """devices are (PyAudio index, name); an unknown current selects the first."""
+    def set_audio_devices(self, devices: list[tuple[int, str]], current_index: int | None):
+        """devices are (PyAudio index, name); an unknown current selects the
+        first; None (no input open) selects nothing, so picking any device,
+        the first included, opens it."""
+        self._device_combo.setPlaceholderText('Choose a device' if devices else 'No devices found')
         _fill_combo(self._device_combo, [(name, idx) for idx, name in devices],
-                    current_index, fallback_row=0)
+                    current_index, fallback_row=0 if current_index is not None else -1)
 
     def set_midi_ports(self, ports: list[str], current: str | None):
         """current=None leaves nothing selected (no port open)."""
