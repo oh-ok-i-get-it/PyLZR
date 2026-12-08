@@ -11,8 +11,11 @@ planned). That completes D2.5 (Tasks 1–7).
 Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
 Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
 
-**Task 9 (component 11 part 2: the Patterns tab) is built, not committed.** Suite: 1526 passed (1476 + 50: the 49
-planned and one more, item 25).
+**Task 10 (component 12: docs, v0.6.0 and P13) is planned, not committed:** `docs/plans/task-10-docs-v060.md`,
+with one new open question, Q28 (how much of the README's "Creator's Commentary" to update).
+
+**Task 9 (component 11 part 2: the Patterns tab) is committed as `789f0e8`.** Suite: 1526 passed (1476 + 50: the
+49 planned and one more, item 25).
 
 What changed (Task 9), as in `docs/plans/task-9-patterns-tab.md` §2:
 - New `gui/pattern_library.py`:
@@ -164,9 +167,10 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 9 (built, not committed; items 25–28 below), and decide Q23–Q27 (`docs/design/d2-patterns-tab.md`):
-each is built as its assumption and marked in the code. Then the Patterns tab hardware check (plan §8.6), and
-component 12.
+Review the Task 10 plan (`docs/plans/task-10-docs-v060.md`) and decide Q28 (plan §10); then build Task 10.
+
+Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
+marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).
 
 Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Also still open, per
 "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while

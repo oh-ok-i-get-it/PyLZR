@@ -1,10 +1,11 @@
-# PLAN: D2.5 fail-safe output (audit P2, P3, P1, P5, P7, P4, P6), then D2 component 11
+# PLAN: D2.5 fail-safe output (audit P2, P3, P1, P5, P7, P4, P6), then D2 components 11 and 12
 
 Branch: `hayden/components-pt3`. Same procedure as D2: one task at a time, stop for review, commit message given.
 
 Design notes:
 - Tasks 1–7: `docs/design/safety-phase.md`.
 - Tasks 8–9 (component 11, the Patterns tab): `docs/design/d2-patterns-tab.md`.
+- Task 10 (component 12, docs and v0.6.0): no design note; the plan is `docs/plans/task-10-docs-v060.md`.
 
 Every task ends with:
 - `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7, 1476
@@ -14,7 +15,7 @@ Every task ends with:
 
 History of this plan:
 - Tasks 6 and 7 (P4, P6) were added on 13 Nov 2026, when the audit's deferred items were decided (`docs/AUDIT.md`).
-- Tasks 8 and 9 (component 11) were added on 8 Dec 2026.
+- Tasks 8 and 9 (component 11) were added on 8 Dec 2026, Task 10 (component 12) the same day.
 
 Tags: **[mechanical]** = the change is fully specified here; **[careful]** = judgement calls, read the design first.
 
@@ -372,6 +373,34 @@ screenshot for review.
 
 ---
 
-## After task 9
-- Component 12: docs and v0.6.0 (`ROADMAP.md`). P13 (code used only by tests) is decided there.
+## Task 10 — Docs and v0.6.0 (component 12), and P13 [careful]
+
+**Plan:** `docs/plans/task-10-docs-v060.md`. Q28 (how much of the README's "Creator's Commentary" to change) is open;
+built as its assumption: factual corrections only.
+
+**Change:**
+- **README:** version 0.6.0; a Features bullet; Project Structure (`fixtures/`, `docs/`, `ROADMAP.md`); the tester's
+  three tabs; a new **Fixtures and patterns** section (patch, Attributes tab, Patterns tab, your fixtures folder);
+  Saved Settings mentions the fixtures folder; the Creator's Commentary corrected (Q28) and pointing at `ROADMAP.md`.
+- **`docs/fixtures.md` (new):** the format reference for profiles, bindings (keys, mapping specs, safety rules,
+  layers), the patterns block, `vocabulary.json` and `patch.json`, with three complete examples.
+- **Version 0.6.0** in `pyproject.toml`, README and `uv.lock`.
+- **P13:** all five items are still used only by tests, so they go: `PatternChannel.allows`, `Renderer.defaults`,
+  `FixtureLibrary.source`, `AttributeSet.validate_state`, `Tone.NOTICE`. Their tests check the same facts another way.
+- **ROADMAP:** D2 and D2.5 move to Done as v0.6.0; the open hardware checks are listed there.
+
+**Acceptance:**
+- No behaviour change: golden files unchanged.
+- The removed names appear nowhere in `src/` or `tests/`.
+- New `tests/test_docs.py`: the version is the same in all three files; the three examples in `docs/fixtures.md` load
+  (the binding resolves against the shipped profile); every JSON block parses; every core attribute is documented;
+  relative links in README and `docs/fixtures.md` point at files that exist.
+
+**Verify:** `pytest -q` ×3 (1533: 1526 − 1 + 8); `ruff check .`; `uv lock --check --offline`; the regression table
+(plan §8.4).
+
+---
+
+## After task 10
+- Merging the branch as v0.6.0 (your call; tag it then if you want one).
 - Then the D3 prep refactors, in the order in `ROADMAP.md`.

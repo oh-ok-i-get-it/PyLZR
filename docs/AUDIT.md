@@ -44,7 +44,7 @@ Items from section 5 (Plan changes) that are not P or I items:
 | # | Change | Decision | Where | Status |
 |---|---|---|---|---|
 | 1 | Insert D2.5 before component 11 | adopted for P1, P2, P3, P5, P7, P4, P6; P8 folded into D4 | ROADMAP D2.5; PLAN tasks 1–7 | done: tasks 1–7 (last: `4db39f7`) |
-| 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7" (hardware check), tasks 8 (I5) and 9 (Patterns tab); `docs/design/d2-patterns-tab.md`; ROADMAP D2 remainder and D2.5 | part 1 done (task 8, `39dfa7f`); part 2 done (task 9, commit pending review); hardware checks open |
+| 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7" (hardware check), tasks 8 (I5) and 9 (Patterns tab); `docs/design/d2-patterns-tab.md`; ROADMAP D2 remainder and D2.5 | part 1 done (task 8, `39dfa7f`); part 2 done (task 9, `789f0e8`); hardware checks open |
 | 3 | Component 12 adds `docs/ROADMAP.md` | adopted | ROADMAP D2 remainder | done (`27823d5`) |
 | 4 | D3 prep first: I2, I3, I4 | adopted | ROADMAP D3 prep | planned |
 | 5 | D4 starts with I1 and I7 | adopted, with I8 before them | ROADMAP D4 | planned |
