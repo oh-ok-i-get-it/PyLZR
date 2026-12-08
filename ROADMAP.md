@@ -17,7 +17,8 @@ The phases, in order, with what each one adds and what it rests on. Design notes
 ## Next
 
 ### D2 remainder → v0.6.0
-- **Component 11, the Patterns tab** (`gui/pattern_library.py`). Part 1 (audit I5): move `_PatternCell` out of
+- **Component 11, the Patterns tab** (`gui/pattern_library.py`; `docs/design/d2-patterns-tab.md`, PLAN tasks 8–9).
+  Part 1 (audit I5): move `_PatternCell` out of
   `gui/attribute_tester.py` into `gui/pattern_cell.py` and replace the three wheel-guard subclasses with one event
   filter, no behaviour change; the Patterns tab reuses the cell. Then: browse by group + number live, tag with name,
   category and 1–5 scale levels, save through `library.save_binding` (your copy), list with edit and delete. Hardware

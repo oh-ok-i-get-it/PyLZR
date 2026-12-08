@@ -1,10 +1,20 @@
-# PLAN: D2.5 fail-safe output (audit P2, P3, P1, P5, P7, P4, P6)
+# PLAN: D2.5 fail-safe output (audit P2, P3, P1, P5, P7, P4, P6), then D2 component 11
 
 Branch: `hayden/components-pt3`. Same procedure as D2: one task at a time, stop for review, commit message given.
-Design: `docs/design/safety-phase.md`. Every task ends with `pytest -q` (1318 tests before Task 3, 1391 after Task 5,
-1428 after Task 6, 1451 after Task 7),
-`ruff check .`, and the golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
-Tasks 6 and 7 (P4, P6) were added on 13 Nov 2026, when the audit's deferred items were decided (`docs/AUDIT.md`).
+
+Design notes:
+- Tasks 1–7: `docs/design/safety-phase.md`.
+- Tasks 8–9 (component 11, the Patterns tab): `docs/design/d2-patterns-tab.md`.
+
+Every task ends with:
+- `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7; about
+  1476 expected after Task 8.
+- `ruff check .`.
+- The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
+
+History of this plan:
+- Tasks 6 and 7 (P4, P6) were added on 13 Nov 2026, when the audit's deferred items were decided (`docs/AUDIT.md`).
+- Tasks 8 and 9 (component 11) were added on 8 Dec 2026.
 
 Tags: **[mechanical]** = the change is fully specified here; **[careful]** = judgement calls, read the design first.
 
@@ -256,7 +266,108 @@ tests/test_main_window.py tests/test_main_window_dmx.py -q`; full suite ×3 (145
 ---
 
 ## After task 7
-- Hardware check (you): close PyLZR while the Gruolin is lit; pull the node's cable, then plug it back; note what the
-  CR011R does without DMX (hold or dark) and record it in the README's DMX section.
-- Then the D2 remainder (components 11, starting with I5, and 12), then the D3 prep refactors, in the order in
-  `ROADMAP.md`.
+- **Hardware check (you)**, still open:
+  1. Close PyLZR while the Gruolin is lit.
+  2. Pull the node's cable, then plug it back.
+  3. Note what the CR011R does without DMX (hold or dark), and record it in the README's DMX section.
+- Then the D2 remainder:
+  - component 11: Tasks 8 and 9 below;
+  - component 12.
+
+---
+
+## Task 8 — The pattern cell on its own, one wheel guard, one combo helper (I5, I6, I9) [careful]
+
+Component 11, part 1: a refactor with no new behaviour, so the Patterns tab starts from reusable pieces.
+- Design: `docs/design/d2-patterns-tab.md` ("Part 1").
+- In-depth plan: `docs/plans/task-8-pattern-cell.md`.
+
+**Files:**
+- New: `src/pylzr/gui/pattern_cell.py` (`PatternCell`, `RawPatternPicker`, `default_raw`).
+- Changed:
+  - `gui/attribute_tester.py`: from 789 to about 560 lines;
+  - `gui/widgets.py`: `scroll_safe`, `scroll_safe_combo`, `fill_combo`, `select_data`;
+  - `gui/panel_style.py`: `attribute_label`, `choice_label`;
+  - `gui/settings_panel.py`;
+  - `gui/spectrum_widget.py`, `gui/style.py`.
+- Tests: `tests/conftest.py`, `tests/shipped.py`; new `tests/test_pattern_cell.py`; sections in `test_widgets.py`,
+  `test_attribute_tester.py`, `test_settings_panel.py`, `test_style.py`, `test_spectrum_widget.py`.
+
+**Change:**
+- **I5.** Move `_PatternCell` into `gui/pattern_cell.py`, with its untagged picker as its own widget,
+  `RawPatternPicker`. Replace the three wheel-guard subclasses with one event filter, `widgets.scroll_safe()`.
+- **I6.** One `fill_combo` / `select_data` pair in `widgets.py` replaces the tester's and the Settings panel's. The
+  Settings status details become `ElidedLabel`s capped at `DETAIL_W` (120 px).
+- **I9.** The pyqtgraph `antialias` option moves to `style.apply`.
+
+**Acceptance:**
+- The Attributes tab is pixel-identical before and after, in four states (plan §7).
+- Every existing test of the tab passes unchanged, except the wheel test. That test called `wheelEvent` directly, which
+  a filter doesn't see, so it now sends the event through `QApplication.sendEvent`, over a slider, a dropdown and an
+  untagged value box.
+- A wheel over an unfocused control is not taken; with focus, it is.
+- Settings: a long audio device name ends in '…' within its column, and the full name is its tooltip. 'PyLZR-MIDI
+  (virtual)' and 'via 10.201.6.50' stay whole beside it. Today's dropdown name cutting (32 characters) is unchanged.
+- `style.apply` sets antialiasing, and building a `SpectrumWidget` changes no global option.
+
+**Verify:** the targeted tests in plan §7.3; the full suite ×3 (about 1476); `ruff check .`; golden files unchanged;
+the regression table (plan §7.6); the screenshots (plan §7.1–2). Manual (you): scroll over the Attributes tab's controls
+without clicking them; look at Settings with a long audio device name.
+
+---
+
+## Task 9 — The Patterns tab (component 11, part 2) [careful]
+
+- Design: `docs/design/d2-patterns-tab.md` ("Part 2"), with open questions Q23–Q27 (assumptions until you decide).
+- The in-depth plan, `docs/plans/task-9-patterns-tab.md`, is written after Task 8 is committed, since it starts from
+  Task 8's code.
+
+**Files:**
+- New: `src/pylzr/gui/pattern_library.py` (`PatternLibraryTab`), `tests/test_pattern_library.py`.
+- Changed: `gui/dmx_tester.py` (the third tab), `gui/main_window.py` (rig, save handlers), `gui/__init__.py`.
+- Tests: sections in `tests/test_dmx_tester.py` and `tests/test_main_window_attributes.py`.
+
+**Change:** a **Patterns** tab in the tester window:
+- **Fixture:** the patched fixtures that have a pattern library, and Power, starting OFF.
+- **BROWSE:** the `RawPatternPicker` on layer A. Changes go out live, with layer B dark (Q23) and everything else at
+  the fixture's defaults (Q24). A line says whether the pattern is tagged.
+- **TAGS:** the form follows the browser (Q25):
+  - name, with a "<category> <n>" suggestion;
+  - category, plus "New category…";
+  - a 1–5 row per scale (unrated when none is lit);
+  - Save (add, or update in place) and Delete (asks first, Q26).
+- **TAGGED:** the library in order; clicking a row browses to it.
+- **Saving:** the tab emits `binding_edited` and `vocabulary_edited`. `MainWindow` saves through
+  `FixtureLibrary.save_binding` and `FixtureLibrary.save_vocabulary` (your copy; the shipped file is never written),
+  logs, and refreshes both tester tabs. A failed save logs an error, shows in the tab, and leaves the library as it was.
+
+**Acceptance:**
+- **Browsing:** sends exactly `rig.render_fixture(name, {'power': …}, {'a': values})`, and never a value outside the
+  profile's pattern segments.
+- **Saving:**
+  - tagging adds an entry to your copy of the binding, at the end;
+  - editing replaces it in place;
+  - deleting removes it after the confirm.
+- **Refused, nothing saved:**
+  - a duplicate name (ignoring case);
+  - the "no pattern" values;
+  - an empty category.
+- **New category:** adds to `vocabulary.json` and is selected.
+- **After a save:** the Attributes tab offers By category and By name for the new tags.
+- **After a failed save:** the library is unchanged and the form keeps its contents.
+- **Closing the window:** resets the tab (Power off, nothing emitted).
+
+**Verify:** `pytest tests/test_pattern_library.py tests/test_dmx_tester.py tests/test_main_window_attributes.py -q`;
+the full suite ×3; `ruff check .`; golden files unchanged.
+
+**Hardware check (you):**
+1. Tag three Gruolin patterns in two categories, with ratings.
+2. Restart PyLZR: they're listed.
+3. In the Attributes tab, By category and By name show them on the laser.
+4. The shipped binding file is unchanged.
+
+---
+
+## After task 9
+- Component 12: docs and v0.6.0 (`ROADMAP.md`). P13 (code used only by tests) is decided there.
+- Then the D3 prep refactors, in the order in `ROADMAP.md`.

@@ -8,6 +8,13 @@ plan as `f8a2e06`, Task 7 as `4db39f7`), the audit as `ffc3c35`.
 **Task 7 (P6, start without an input device) is committed as `4db39f7`.** Suite: 1451 passed (1428 + 23, as
 planned). That completes D2.5 (Tasks 1–7).
 
+**Component 11 is planned, not committed.** What's new:
+- `docs/design/d2-patterns-tab.md`: both parts, with open questions Q23–Q27.
+- `docs/plans/task-8-pattern-cell.md`: part 1 in depth (I5, I6, I9).
+- `PLAN.md`: Tasks 8 and 9.
+
+Task 9's in-depth plan comes after Task 8 is committed.
+
 What changed (Task 7), as in `docs/plans/task-7-no-input-device.md` §2:
 - `audio_input.py`: a failed open at construction (no device, busy, PortAudio failing to start) leaves no stream,
   `device_name` None, `error` with the reason, one WARNING; `is_open`; `start()`/`stop()` record whether capture is
@@ -106,10 +113,13 @@ Results (Task 3):
 
 ## Next task
 
-Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Then, per
+Build Task 8 (`docs/plans/task-8-pattern-cell.md`), after review of the component 11 plan. In particular, review
+Q23–Q27 in `docs/design/d2-patterns-tab.md`: they shape Task 9, not Task 8.
+
+Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Also still open, per
 "After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
 the Gruolin is lit; pull the node's cable, then plug it back; note what the CR011R does without DMX (hold or dark) and
-record it in the README's DMX section. (2) Then the D2 remainder (component 11 starting with I5, then 12), then the D3
+record it in the README's DMX section. (2) After component 11 (Tasks 8–9): component 12, then the D3
 prep refactors, in the order in `ROADMAP.md`.
 
 ## Assumptions and deviations to confirm
