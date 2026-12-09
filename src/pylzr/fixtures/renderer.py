@@ -64,9 +64,6 @@ class PatternChannel:
     name:     str                      # layer a's channel name, e.g. 'Pattern Group'
     segments: tuple[Segment, ...]
 
-    def allows(self, value: int) -> bool:
-        return any(segment.contains(value) for segment in self.segments)
-
 
 def _label(capability: Capability) -> str:
     """A short name for a segment: its effect name, else the first part of its
@@ -148,11 +145,6 @@ class Renderer:
     @property
     def attributes(self) -> AttributeSet:
         return self.resolved.attributes
-
-    @property
-    def defaults(self) -> bytes:
-        """What every channel sends when nothing is set."""
-        return self._defaults
 
     def supports(self, key: 'AttrKey | str') -> bool:
         """True if some mapping reads this attribute on this layer."""

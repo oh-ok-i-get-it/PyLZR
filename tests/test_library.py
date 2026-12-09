@@ -52,7 +52,7 @@ def renamed_gruolin(name):
 def test_shipped_files_alone():
     library = FixtureLibrary(None)
     assert library.types() == [(GRUOLIN, 'Gruolin RGB Beam (36ch)')]
-    assert list(library.profiles) == [PROFILE] and library.source(GRUOLIN) == 'shipped'
+    assert list(library.profiles) == [PROFILE]
     assert library.problems == () and library.patch == Patch() and library.vocabulary == Vocabulary()
 
 
@@ -65,7 +65,7 @@ def test_a_missing_folder_is_an_empty_one(yours):
 def test_your_binding_overrides_the_shipped_one(yours):
     put(yours, f'bindings/{GRUOLIN}.json', renamed_gruolin('My Gruolin'))
     library = FixtureLibrary(yours)
-    assert library.types() == [(GRUOLIN, 'My Gruolin')] and library.source(GRUOLIN) == 'yours'
+    assert library.types() == [(GRUOLIN, 'My Gruolin')]
 
 
 def test_your_own_fixture_types_and_profiles(yours):
@@ -81,7 +81,7 @@ def test_your_own_fixture_types_and_profiles(yours):
 def test_a_broken_file_of_yours_falls_back_to_the_shipped_one(yours):
     put(yours, f'bindings/{GRUOLIN}.json', '{"version": 1, "name": ')
     library = FixtureLibrary(yours)
-    assert library.source(GRUOLIN) == 'shipped'
+    assert library.types() == [(GRUOLIN, 'Gruolin RGB Beam (36ch)')]                    # the shipped one
     [problem] = library.problems
     assert problem.file == f'bindings/{GRUOLIN}.json'
     assert 'is not valid JSON' in problem.message and problem.message.endswith('(using the shipped one instead)')
@@ -202,9 +202,8 @@ def test_tagging_a_shipped_binding_saves_your_copy(yours, fake_shipped):
     renderer = library.save_binding(tagged(library))
     assert shipped_file.read_bytes() == before                                 # never touched
     assert (yours / f'bindings/{GRUOLIN}.json').is_file()
-    assert library.source(GRUOLIN) == 'yours' and library.renderers[GRUOLIN] is renderer
+    assert library.renderers[GRUOLIN] is renderer
     reloaded = FixtureLibrary(yours, fake_shipped)
-    assert reloaded.source(GRUOLIN) == 'yours'
     assert reloaded.renderers[GRUOLIN].resolved.binding.patterns.entry('tunnel').rating('energy') == 0.8
 
 
@@ -213,7 +212,7 @@ def test_a_binding_that_doesnt_fit_is_not_saved(yours):
     binding = load_binding(renamed_gruolin('x') | {'mode': '16ch'}, GRUOLIN)
     with pytest.raises(BindingError):
         library.save_binding(binding)
-    assert not yours.exists() and library.source(GRUOLIN) == 'shipped'
+    assert not yours.exists() and library.types() == [(GRUOLIN, 'Gruolin RGB Beam (36ch)')]
 
 
 def test_saving_over_your_broken_binding_keeps_it(yours):

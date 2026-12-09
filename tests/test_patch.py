@@ -175,7 +175,7 @@ def test_a_fixture_with_a_problem_is_kept_listed_but_not_rendered():
     r = rig(p)
     assert r.usable == ('A',) and [p.name for p in r.problems] == ['B', 'Gone']
     assert r.render({'A': {'power': 'on'}, 'B': {'power': 'on'}}) == {
-        ch: (255 if ch == 1 else value) for ch, value in enumerate(renderer().defaults, 1)}
+        ch: (255 if ch == 1 else value) for ch, value in enumerate(renderer().render({}).values, 1)}
     with pytest.raises(KeyError, match='B: channels 20–55 overlap A'):
         r.render_fixture('B', {})
     with pytest.raises(KeyError, match='no fixture called "Nope"'):

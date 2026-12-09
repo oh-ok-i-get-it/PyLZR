@@ -27,7 +27,7 @@ suggested order of attack.
 | P10 | Cache the fixture library per file | folded in | ROADMAP "Folded into other work": with D5 (second laser), earlier only if the Settings reload becomes noticeable | planned | 19 |
 | P11 | Stop the discovery drain timer when idle | folded in | ROADMAP "Folded into other work": D3 prep 2 (app object) | planned | 19 |
 | P12 | PyQt6 spike | adopted | ROADMAP "PyQt6 spike (before D6)" | planned | 20 |
-| P13 | Remove code used only by tests | folded in | ROADMAP "Folded into other work": decided after component 11; what's still unused is removed in component 12 | planned | 18 |
+| P13 | Remove code used only by tests | folded in | ROADMAP "Folded into other work"; PLAN task 10; `docs/plans/task-10-docs-v060.md` (all five still unused after component 11, so all removed; `_Candidate.source` went too) | done (commit pending review) | 18 |
 | I1 | Analysis worker thread | folded in | ROADMAP D4 (first component); `d4-dynamic-sound-mode.md` | planned | 14 |
 | I2 | Cue abstraction | adopted | ROADMAP D3 prep 1; `docs/design/cue-abstraction.md` | planned | 11 |
 | I3 | Non-GUI app object | adopted | ROADMAP D3 prep 2; `docs/design/app-object.md` | planned | 12 |
@@ -45,7 +45,7 @@ Items from section 5 (Plan changes) that are not P or I items:
 |---|---|---|---|---|
 | 1 | Insert D2.5 before component 11 | adopted for P1, P2, P3, P5, P7, P4, P6; P8 folded into D4 | ROADMAP D2.5; PLAN tasks 1–7 | done: tasks 1–7 (last: `4db39f7`) |
 | 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7" (hardware check), tasks 8 (I5) and 9 (Patterns tab); `docs/design/d2-patterns-tab.md`; ROADMAP D2 remainder and D2.5 | part 1 done (task 8, `39dfa7f`); part 2 done (task 9, `789f0e8`); hardware checks open |
-| 3 | Component 12 adds `docs/ROADMAP.md` | adopted | ROADMAP D2 remainder | done (`27823d5`) |
+| 3 | Component 12 adds `docs/ROADMAP.md` | adopted | `ROADMAP.md`; the README's Creator's Commentary points at it (task 10) | done (`27823d5`; README pointer: task 10, commit pending review) |
 | 4 | D3 prep first: I2, I3, I4 | adopted | ROADMAP D3 prep | planned |
 | 5 | D4 starts with I1 and I7 | adopted, with I8 before them | ROADMAP D4 | planned |
 | 6 | Order D3, D4, D6, D5 | adopted | ROADMAP | done in the roadmap |

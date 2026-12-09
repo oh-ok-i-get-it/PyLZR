@@ -9,7 +9,7 @@ Design notes:
 
 Every task ends with:
 - `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7, 1476
-  after Task 8, 1526 after Task 9.
+  after Task 8, 1526 after Task 9, 1533 after Task 10.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 
@@ -373,7 +373,7 @@ screenshot for review.
 
 ---
 
-## Task 10 — Docs and v0.6.0 (component 12), and P13 [careful]
+## Task 10 — Docs and v0.6.0 (component 12), and P13 [careful] — DONE
 
 **Plan:** `docs/plans/task-10-docs-v060.md`. Q28 (how much of the README's "Creator's Commentary" to change) is open;
 built as its assumption: factual corrections only.

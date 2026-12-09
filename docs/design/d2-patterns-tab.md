@@ -174,6 +174,6 @@ Tags are saved for every Gruolin RGB Beam (36ch) (your copy of its binding).
 - Importing or exporting tags.
 - Editing scales.
 
-Component 12 documents the tab in the README and `docs/fixtures.md`.
+Component 12 (Task 10) documents the tab in the README ("Fixtures and patterns") and the file formats in `docs/fixtures.md`.
 
-P13 (code only tests use) is decided after this component, as `ROADMAP.md` says. Task 9 is expected to use neither `Renderer.defaults` nor `PatternChannel.allows`, since the picker limits values itself. Component 12 then removes both unless Task 9 ends up using them.
+P13 (code only tests use) is decided after this component, as `ROADMAP.md` says. Task 9 used neither `Renderer.defaults` nor `PatternChannel.allows`, since the picker limits values itself, so component 12 (Task 10) removed both, with the other P13 items.

@@ -1,8 +1,9 @@
 # PyLZR roadmap
 
 The phases, in order, with what each one adds and what it rests on. Design notes for the bigger pieces are in
-`docs/design/`; the current step-by-step work plan is `PLAN.md`. Updated 13 Nov 2026 from the D2 plan, the audit
-(12 Nov 2026, `docs/AUDIT.md`, which tracks every item's decision) and the decisions below.
+`docs/design/`; the current step-by-step work plan is `PLAN.md`. Written 13 Nov 2026 from the D2 plan, the audit
+(12 Nov 2026, `docs/AUDIT.md`, which tracks every item's decision) and the decisions below. Updated 8 Dec 2026, when
+D2 and D2.5 were finished (v0.6.0).
 
 ## Done
 
@@ -11,27 +12,17 @@ The phases, in order, with what each one adds and what it rests on. Design notes
 | D0 | v0.3–v0.4 | Sound mode over MIDI (4×4 mode matrix, dual mode), keyboard cues, waveform/spectrum display, saved settings, Windows support, CI on three OSes, the golden pipeline test |
 | D1 | v0.5.0 | DMX over Art-Net: packets, universe (base + override layers), UDP sender, `DMXOutput` streaming at 40 Hz with status, Control Mode MIDI/DMX, the channel tester |
 | D1.5 | v0.5.0 | Node discovery (ArtPoll/ArtPollReply), "answered" indicator, Find menu |
-| D2 parts 0–10 | on `hayden/components-pt3` | The pure `pylzr/fixtures/` package (attributes, vocabulary, OFL profiles, mappings, patterns, bindings, renderer, patch/Rig, library), the shipped Gruolin profile + binding, Fixtures list in Settings, the tester in tabs, the Attributes tab |
-| GUI restyle, wireframe pass, finishing touches | same branch | Theme tokens, style roles, reusable widgets, bundled fonts and icons, plot polish |
+| D2 (components 0–12) | v0.6.0 | The pure `pylzr/fixtures/` package (attributes, vocabulary, OFL profiles, mappings, patterns, bindings, renderer, patch/Rig, library), the shipped Gruolin profile + binding, Fixtures list in Settings, the tester in tabs, the Attributes tab, the Patterns tab (`docs/design/d2-patterns-tab.md`), the README section and `docs/fixtures.md` |
+| D2.5 | v0.6.0 | Fail-safe output (`docs/design/safety-phase.md`): blackout before anything that can block on exit (P2), sent three times (P3), an exception hook with an emergency stop (P1), debounced settings writes (P5), cue logic before display redraws (P7), an audio stall gives a warning and the quiet cue (P4), starting without an input device (P6) |
+| GUI restyle, wireframe pass, finishing touches | v0.6.0 | Theme tokens, style roles, reusable widgets, bundled fonts and icons, plot polish |
+
+### Open checks (hardware, yours)
+- **D2.5:** close PyLZR while the Gruolin is lit; pull the node's cable, then plug it back. Note what the CR011R does
+  without DMX (holds the last frame, or goes dark) in the README's DMX section.
+- **D2 component 11:** tag three patterns in two categories, restart, and see them in the Attributes tab and on the
+  laser (`PLAN.md`, Task 9).
 
 ## Next
-
-### D2 remainder → v0.6.0
-- **Component 11, the Patterns tab** (`gui/pattern_library.py`; `docs/design/d2-patterns-tab.md`, PLAN tasks 8–9).
-  Part 1 (audit I5): move `_PatternCell` out of
-  `gui/attribute_tester.py` into `gui/pattern_cell.py` and replace the three wheel-guard subclasses with one event
-  filter, no behaviour change; the Patterns tab reuses the cell. Then: browse by group + number live, tag with name,
-  category and 1–5 scale levels, save through `library.save_binding` (your copy), list with edit and delete. Hardware
-  check: tags survive a restart.
-- **Component 12, docs + v0.6.0:** README "Fixtures and patterns" section, `docs/fixtures.md` format reference,
-  version bump in pyproject, README and `uv.lock`. This file replaces the "roadmap backup".
-
-### D2.5: fail-safe output (new, before anything runs unattended) — `docs/design/safety-phase.md`
-Adopted from the audit: P2 (blackout before shutdown can block), P3 (blackout sent three times), P1 (exception hook
-with an emergency stop), P5 (debounced settings writes), P7 (cue logic before display redraws), all done; then P4
-(notice an audio stall: warning, audio dot red, quiet cue; Task 6) and P6 (start without an input device; Task 7).
-Plus one hardware check: what the CR011R does when DMX stops (hold the last frame, or go dark), noted in the
-README.
 
 ### D3 prep: three refactors with no behaviour change
 1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`. Sound mode and the keyboard emit a
@@ -73,14 +64,13 @@ Train on D6 shows plus D4 features so the live sound-reactive output reacts the 
 ## Folded into other work
 Small audit items with no phase of their own (`docs/AUDIT.md` has the details):
 - **I6** (one combo fill/select helper in `widgets.py`; status details as `ElidedLabel`s) and **I9** (pyqtgraph's
-  `antialias` option set in `style.apply`): component 11, in part 1's tidy-up next to I5, before the Patterns tab is
-  built on those files.
+  `antialias` option set in `style.apply`): done in component 11, part 1 (PLAN Task 8).
 - **P11** (stop node discovery's 50 ms drain timer when nothing is listening): D3 prep 2, when the app object takes
   over discovery and the DMX output's "watching" state.
 - **P10** (re-read only changed fixture files on reload): with D5, when a second laser (and more bindings) arrives;
   earlier only if the Settings reload becomes noticeable.
-- **P13** (code used only by tests): decided after component 11, which may use `Renderer.defaults` and
-  `PatternChannel.allows`; whatever is still unused is removed in component 12.
+- **P13** (code used only by tests): done in component 12 (PLAN Task 10). Component 11 used none of the five items,
+  so all were removed.
 
 ## Cut
 - **The C++ rewrite.** Measured hot paths are 1–180 µs (12 Nov audit); latency comes from the 46 ms chunk, the

@@ -11,8 +11,35 @@ planned). That completes D2.5 (Tasks 1–7).
 Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
 Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
 
-**Task 10 (component 12: docs, v0.6.0 and P13) is planned, not committed:** `docs/plans/task-10-docs-v060.md`,
-with one new open question, Q28 (how much of the README's "Creator's Commentary" to update).
+**Task 10 (component 12: docs, v0.6.0 and P13) is built, not committed.** Plan: `docs/plans/task-10-docs-v060.md`
+(`83aaecb`). Suite: 1533 passed (1526 − 1 + 8, as planned). This finishes D2 and D2.5: the branch is v0.6.0.
+
+What changed (Task 10), as in the plan's §2:
+- P13: `PatternChannel.allows`, `Renderer.defaults`, `FixtureLibrary.source` (with `_sources`),
+  `AttributeSet.validate_state` and `Tone.NOTICE` removed; `_choose` returns the value alone and `_Candidate` lost
+  its unused `source` field (item 29). Their tests check the same facts another way; `test_bad_states` lost its
+  "given twice" case (`test_renderer.py` covers it).
+- README: version 0.6.0; a Features bullet; Project Structure (`ROADMAP.md`, `docs/`, `fixtures/`); "The tester"
+  (three tabs); a new "Fixtures and patterns" section (patch, Attributes tab, Patterns tab, your fixtures folder);
+  Saved Settings points at the fixtures folder; Creator's Commentary corrected (ASSUMPTION(Q28), item 30).
+- New `docs/fixtures.md`: the format reference (where files live, reading rules, the 26 core attributes, profiles,
+  bindings and the five mapping types, safety rules, patterns, `vocabulary.json`, `patch.json`), with three complete
+  examples.
+- Version 0.6.0 in `pyproject.toml`, README and `uv.lock` (`uv lock --offline`: one line). The local `.venv` was
+  synced (`uv sync --offline --inexact`), so `pylzr.__version__` says 0.6.0.
+- New `tests/test_docs.py` (8 tests): one version everywhere, the examples load (the binding resolves against the
+  shipped profile and renders), every JSON block parses, every core attribute is documented, relative links lead to
+  files.
+- ROADMAP: D2 and D2.5 under Done as v0.6.0, with the open hardware checks; P13, I6 and I9 marked done. The design
+  note, AUDIT (P13, section 5 row 3) and PLAN updated.
+
+Results (Task 10):
+- `pytest -q`: 1533 passed, three runs in a row (14.47 s, 14.43 s, 14.44 s). `ruff check .`: clean.
+  `tests/golden/` unchanged. `uv lock --check --offline`: passes.
+- `git grep` finds none of the removed names in `src/` or `tests/`.
+- Regression table (plan §8.4): all 7 rows caught (`scratchpad/regress10.py`); every file restored byte for byte.
+- README anchors checked by hand: `#fixtures-and-patterns` and `#your-fixtures-folder` match their headings; nothing
+  linked to the old `#channel-tester`.
 
 **Task 9 (component 11 part 2: the Patterns tab) is committed as `789f0e8`.** Suite: 1526 passed (1476 + 50: the
 49 planned and one more, item 25).
@@ -167,7 +194,8 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 10 plan (`docs/plans/task-10-docs-v060.md`) and decide Q28 (plan §10); then build Task 10.
+Review Task 10 (built, not committed; items 29–30 below), and decide Q28 (plan §10). After that: merging the branch
+as v0.6.0 is your call, then the D3 prep refactors in the order in `ROADMAP.md`.
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
 marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).
@@ -256,3 +284,11 @@ prep refactors, in the order in `ROADMAP.md`.
       selected.
 28. Task 9, cosmetic: in the TAGGED list the selected row's text sits a few pixels right of the other rows (a Qt
     style-sheet quirk with `::item:selected`). Left as is; worth a look with the hardware check.
+29. Task 10, beyond the plan: with `FixtureLibrary._sources` gone, nothing read the source half of `_choose`'s
+    `(source, value)` result, so `_choose` returns the value alone and `_Candidate` lost its `source` field. Also, the
+    plan's replacement for `test_renderer.py:277` (`render({}).values[7] == 0`) was wrong: layer b's pattern mapping
+    sends its "no pattern" value (5) there. The test checks the channel's profile default instead; the plan says so.
+30. **Task 10, to confirm: ASSUMPTION(Q28)**: in the README's Creator's Commentary, only stale facts changed: a
+    v0.6.0 bullet added to "Recent versions", "Fixture profiles" dropped from the next-work list, a pointer to
+    `ROADMAP.md`, and the two C++/OLA/Windows paragraphs replaced by one saying the C++ version is shelved and why.
+    Every other sentence is word for word. Alternatives: leave the section to you, or rewrite it.

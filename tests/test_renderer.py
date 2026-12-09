@@ -22,10 +22,9 @@ def sent(state) -> dict[int, int]:
 # ── Defaults and identity ────────────────────────────────────────────────
 
 def test_nothing_set_sends_the_defaults():
-    r = renderer()
-    assert list(r.defaults) == [DEFAULTS[ch] for ch in range(1, 37)]
-    result = r.render({})
-    assert result.values == r.defaults and result.unsupported == result.ignored == ()
+    result = renderer().render({})
+    assert list(result.values) == [DEFAULTS[ch] for ch in range(1, 37)]
+    assert result.unsupported == result.ignored == ()
     assert dict(result.patterns) == {'a': None, 'b': None}
 
 
@@ -156,7 +155,7 @@ def test_base_values_beat_profile_defaults_and_empty_slots_send_zero():
     binding = load_binding({'version': 1, 'name': 'Tiny', 'profile': KEY, 'mode': '3ch', 'base': {'Power': 7},
                             'mappings': [{'type': 'linear', 'attribute': 'size', 'channel': 'Size'}]})
     r = Renderer(binding.resolve(profile()))
-    assert r.defaults == bytes([7, 0, 0]) and r.layers == ('a',)
+    assert r.render({}).values == bytes([7, 0, 0]) and r.layers == ('a',)
     assert r.render({'size': 1.0}).values == bytes([7, 255, 0])
     assert r.render({'size@b': 1.0}).unsupported == (AttrKey('size', 'b'),)
 
@@ -254,7 +253,6 @@ def test_pattern_channels_list_what_a_raw_pattern_may_use():
     a, b = sample_with_patterns().pattern_channels('a'), sample_with_patterns().pattern_channels('b')
     assert [(s.start, s.end) for s in a[0].segments] == [(0, 0), (1, 199)]  # Maintenance left out
     assert [(s.start, s.end) for s in b[0].segments] == [(0, 0), (1, 99)]   # layer b has fewer patterns
-    assert b[0].allows(99) and not b[0].allows(100)
 
 
 def test_a_different_laser_one_layer_and_mode_based_patterns():
@@ -274,5 +272,5 @@ def test_a_missing_raw_channel_takes_the_librarys_no_pattern_value_over_the_defa
                                'mappings': [{'type': 'linear', 'attribute': 'size', 'channel': 'Size'}],
                                'patterns': {'channels': ['Pattern'], 'none': {'Pattern': 5}, 'library': []}},
                               'test/odd').resolve(profile()))
-    assert r.defaults[7] == 0                                                # the channel's default …
+    assert r.resolved.profile.channels[r.resolved.channel('Pattern', 'b')].default_value == 0  # the default …
     assert r.render({}, {'a': {}}).values[7] == 5                            # … loses to "no pattern"
