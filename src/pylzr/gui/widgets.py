@@ -11,21 +11,34 @@ text inside a label).
 - IndicatorTile   'LOW\\n2' as a small label over a big number
 - ValueLabel      'Quiet: 1200' as a dim name and a bright mono value
 - ElidedComboBox  a dropdown that ends a name too long for it with '…' (full name in the tooltip)
+- ElidedLabel     one line of text that ends in '…' when it doesn't fit (full text in the tooltip)
+- ProblemLine     an amber warning triangle and a one-line message, e.g. what's wrong with a fixture
+
+and helpers for controls:
+
+- scroll_safe        a control on a scrolling page that the wheel changes only once it has focus
+- scroll_safe_combo  an ElidedComboBox made scroll_safe, filled with (name, value) items
+- fill_combo         replace a combo's (name, value) items without emitting
+- select_data        select a combo's item by its value
 """
 
 import html
+from collections.abc import Sequence
+from typing import TypeVar
 
-from PyQt5.QtCore import QEvent, Qt
+from PyQt5.QtCore import QEvent, QObject, QSize, Qt
 from PyQt5.QtGui import QFont, QPalette
 from PyQt5.QtWidgets import (
-    QBoxLayout, QComboBox, QFrame, QLabel, QLayout, QStyle, QStyleOptionComboBox, QStylePainter, QToolTip,
-    QVBoxLayout, QWidget,
+    QBoxLayout, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QStyle, QStyleOptionComboBox,
+    QStylePainter, QToolTip, QVBoxLayout, QWidget,
 )
 
-from . import theme
+from . import style, theme
 
 # Indicator tile tones: the colour of the number (the edge tint is in gui/style.py)
 TILE_TONES = {'neutral': theme.TEXT_DIM, 'low': theme.LOW_BAND, 'high': theme.HIGH_BAND}
+
+W = TypeVar('W', bound=QWidget)
 
 
 def set_role(widget: QWidget, role: str, **props: str) -> None:
@@ -216,3 +229,141 @@ class ElidedComboBox(QComboBox):
             QToolTip.showText(event.globalPos(), self.full_text(), self)
             return True
         return super().event(event)
+
+
+class ElidedLabel(QLabel):
+    """One line of text that ends in '…' when it doesn't fit the label's
+    width. text() and the tooltip give the full text; shown_text() what is
+    drawn. A long text never makes the label (or its row) wider."""
+
+    def __init__(self, text: str = '', parent: QWidget | None = None):
+        super().__init__(parent)
+        self._full = ''
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:
+        self._full = text
+        self.setToolTip(text)
+        self._elide()
+
+    def text(self) -> str:
+        return self._full
+
+    def shown_text(self) -> str:
+        return super().text()
+
+    def _elide(self) -> None:
+        super().setText(self.fontMetrics().elidedText(self._full, Qt.ElideRight, self.contentsRect().width()))
+
+    def sizeHint(self) -> QSize:
+        return QSize(self.fontMetrics().horizontalAdvance(self._full) + 2, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._elide()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.FontChange, QEvent.StyleChange):   # e.g. the stylesheet's font size arrived
+            self._elide()
+
+
+class ProblemLine(QWidget):
+    """An amber warning triangle and a one-line message (style role
+    'problem'); a message too long for the line ends in '…', with the full
+    text in its tooltip."""
+
+    ICON_SIZE = 12
+
+    def __init__(self, text: str = '', parent: QWidget | None = None):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(5)
+        self.icon = QLabel()
+        self.icon.setFixedSize(self.ICON_SIZE, self.ICON_SIZE)
+        pixmap = style.icon('triangle-alert', theme.WARN, size=self.ICON_SIZE).pixmap(
+            QSize(self.ICON_SIZE, self.ICON_SIZE))
+        if not pixmap.isNull():
+            self.icon.setPixmap(pixmap)
+        self.label = ElidedLabel(text)
+        set_role(self.label, 'problem')
+        row.addWidget(self.icon)
+        row.addWidget(self.label, stretch=1)
+
+    def setText(self, text: str) -> None:
+        self.label.setText(text)
+
+    def text(self) -> str:
+        return self.label.text()
+
+
+# ── Controls ──────────────────────────────────────────────────────────────
+
+class _WheelGuard(QObject):
+    """Lets a wheel over an unfocused control scroll the page instead (see scroll_safe)."""
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Wheel and not watched.hasFocus():
+            event.ignore()               # Qt then offers the wheel to the parent: the page scrolls
+            return True                  # the control never sees it
+        return False
+
+
+def scroll_safe(widget: W) -> W:
+    """A control on a scrolling page that a wheel only changes once it has
+    focus (clicked or tabbed to); otherwise the page scrolls, so scrolling
+    never moves a laser setting. Returns the widget."""
+    widget.setFocusPolicy(Qt.StrongFocus)
+    widget.installEventFilter(_WheelGuard(widget))   # parented to the widget: lives as long as it
+    return widget
+
+
+def fill_combo(combo: QComboBox, items: Sequence[tuple[str, object]], current: object = None,
+               fallback_row: int = -1, max_chars: int | None = None) -> None:
+    """Replace a combo's items without emitting signals.
+
+    items are (name, value) pairs; combo.itemData() gives the value back.
+    Selects the item whose value == current, else fallback_row (-1: none).
+    max_chars: a longer name is cut to max_chars - 2 characters + '…', and
+    every item gets its full name as tooltip; None keeps names whole and
+    sets no item tooltips.
+    """
+    blocked = combo.blockSignals(True)
+    combo.clear()
+    for text, value in items:
+        if max_chars is not None and len(text) > max_chars:
+            combo.addItem(text[:max_chars - 2] + '…', value)
+        else:
+            combo.addItem(text, value)
+        if max_chars is not None:
+            combo.setItemData(combo.count() - 1, text, Qt.ToolTipRole)
+    row = combo.findData(current) if current is not None else -1
+    combo.setCurrentIndex(row if row >= 0 else fallback_row)
+    combo.blockSignals(blocked)
+
+
+def select_data(combo: QComboBox, value: object, fallback_row: int | None = None, quiet: bool = False) -> None:
+    """Select the item whose value is `value`; if there's none, fallback_row
+    (None: leave the selection as it is). Emits like a user's pick, unless
+    quiet."""
+    row = combo.findData(value)
+    if row < 0:
+        if fallback_row is None:
+            return
+        row = fallback_row
+    blocked = combo.blockSignals(quiet or combo.signalsBlocked())
+    combo.setCurrentIndex(row)
+    combo.blockSignals(blocked)
+
+
+def scroll_safe_combo(items: Sequence[tuple[str, object]] = (), tip: str = '') -> ElidedComboBox:
+    """An ElidedComboBox for a scrolling page (scroll_safe) holding `items`, the first selected."""
+    combo = scroll_safe(ElidedComboBox())
+    fill_combo(combo, items, fallback_row=0)
+    combo.setToolTip(tip)
+    return combo

@@ -8,6 +8,11 @@ listed in `fail_open` raises, to simulate an unusable device.
 Like real PortAudio, each PyAudio() instance only sees the devices that
 existed when it was created; add to `devices` and create a new instance (as
 AudioInput.refresh_devices() does) to see a newly plugged-in device.
+
+With no input device (no entry with maxInputChannels > 0), there is no
+default input, as in PortAudio: get_default_input_device_info() raises, and
+so does open() without a device index. Set `fail_init` to make PyAudio()
+itself raise, as when PortAudio fails to start.
 """
 
 paInt16 = 8
@@ -16,6 +21,7 @@ paInputOverflow = 2
 
 devices   = []      # device info dicts, index == position
 fail_open = set()
+fail_init = False   # PyAudio() raises, as pa.initialize() would
 streams   = []      # every stream opened, for lifecycle checks
 instances = []      # every PyAudio() created
 
@@ -26,7 +32,9 @@ def reset():
         {'index': 1, 'name': 'Fake Line In',  'maxInputChannels': 2},
         {'index': 2, 'name': 'Fake Speakers', 'maxInputChannels': 0},
     ]
+    global fail_init
     fail_open.clear()
+    fail_init = False
     streams.clear()
     instances.clear()
 
@@ -72,12 +80,20 @@ class _Stream:
 
 class PyAudio:
     def __init__(self):
+        if fail_init:
+            raise OSError(-9999, 'Unanticipated host error')
         self.terminated = False
         self._devices = list(devices)      # enumerated once, at initialisation
         instances.append(self)
 
+    def _default_input(self):
+        return next((d for d in self._devices if d.get('maxInputChannels', 0) > 0), None)
+
     def get_default_input_device_info(self):
-        return self._devices[0]
+        default = self._default_input()
+        if default is None:
+            raise OSError(-9996, 'No Default Input Device Available')
+        return default
 
     def get_device_info_by_index(self, index):
         if not 0 <= index < len(self._devices):
@@ -89,6 +105,8 @@ class PyAudio:
 
     def open(self, *, input_device_index=None, frames_per_buffer=1024,
              stream_callback=None, start=True, **_):
+        if input_device_index is None and self._default_input() is None:
+            raise OSError(-9996, 'Invalid input device (no default input device)')
         if input_device_index in fail_open:
             raise OSError(-9985, 'Device unavailable')
         stream = _Stream(input_device_index, frames_per_buffer, stream_callback, start)

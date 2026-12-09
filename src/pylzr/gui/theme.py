@@ -69,7 +69,6 @@ LOG_TONES = {
     Tone.MODE:   WHITE,
     Tone.KEY:    '#00bcd4',
     Tone.MUTED:  '#8a8a8a',
-    Tone.NOTICE: WARN,
 }
 LOG_LEVELS = {
     logging.DEBUG:   '#666666',

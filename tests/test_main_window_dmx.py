@@ -5,7 +5,9 @@ import pytest
 from PyQt5.QtCore import Qt
 
 from fakes import udp as fake_udp
-from helpers import artpollreply, dmx_packets, note_ons, tone_chunks, wait_for_note_offs, wait_until
+from helpers import (
+    FakeClock, artpollreply, dmx_packets, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
+)
 from pylzr.core import AVG_COUNT_RATE_DEFAULT
 from pylzr.dmx import build_artpoll
 from pylzr.gui.settings_store import DEFAULTS, SettingsStore
@@ -80,7 +82,7 @@ def test_leaving_dmx_blacks_out_then_stops(harness, qapp):
     w.dmx_out.universe.set(1, 255)
     w.dmx_out._tick()
     set_mode(harness, 'MIDI')
-    assert frames()[-1] == bytes(512)
+    assert frames()[-3:] == [bytes(512)] * 3
     sent = len(fake_udp.sent)
     qapp.processEvents()
     assert len(fake_udp.sent) == sent and not w.dmx_out.active
@@ -146,8 +148,8 @@ def test_tester_values_go_out_live_and_clear_on_close(harness):
     set_mode(harness, 'DMX')
     tester = open_tester(harness)
     assert tester.isVisible()
-    tester._start_box.setValue(5)
-    tester._sliders[0].setValue(200)
+    tester.channels._start_box.setValue(5)
+    tester.channels._sliders[0].setValue(200)
     w.dmx_out._tick()
     assert frames()[-1][4] == 200                        # channel 5
     tester.close()
@@ -163,7 +165,7 @@ def test_tester_is_one_window(harness):
 def test_leaving_dmx_closes_the_tester(harness):
     set_mode(harness, 'DMX')
     tester = open_tester(harness)
-    tester._sliders[0].setValue(255)
+    tester.channels._sliders[0].setValue(255)
     set_mode(harness, 'MIDI')
     assert not tester.isVisible()
     assert not harness.window.dmx_out.universe.has_overrides
@@ -176,8 +178,27 @@ def test_closing_the_app_blacks_out_and_releases_the_socket(harness):
     set_mode(harness, 'DMX')
     w.dmx_out.universe.set(1, 255)
     harness.close()
-    assert frames()[-1] == bytes(512)
+    assert frames()[-3:] == [bytes(512)] * 3
     assert fake_udp.sockets[0].closed == 1               # the sending socket
+
+
+def test_blackout_goes_out_before_the_audio_stream_is_closed(harness, monkeypatch):
+    """Closing audio or waiting for the FFT thread could block; the laser must
+    already be dark by then."""
+    from pylzr.audio.audio_input import AudioInput
+    w = harness.window
+    set_mode(harness, 'DMX')
+    w.dmx_out.universe.set(1, 255)
+    dark_frames_when_audio_closed = []
+    original_close = AudioInput.close
+
+    def close(self):
+        dark_frames_when_audio_closed.append(sum(f == bytes(512) for f in frames()))
+        original_close(self)
+    monkeypatch.setattr(AudioInput, 'close', close)
+    harness.close()
+    assert dark_frames_when_audio_closed and dark_frames_when_audio_closed[0] >= 1
+    assert frames()[-1] == bytes(512)
 
 
 def test_closing_the_app_closes_the_tester(harness):
@@ -277,3 +298,36 @@ def test_search_ends_by_itself_in_the_app(harness):
     w.discovery._search_timer.setInterval(10)    # instead of 2 s
     w.discovery._search_timer.start()
     wait_until(lambda: w.settings_panel.dmx._find_btn.isEnabled())
+
+
+# ── Audio stall (audit P4, design Q15) ───────────────────────────────────
+
+def test_an_audio_stall_leaves_dmx_alone(harness):
+    w = harness.window
+    set_mode(harness, 'DMX')
+    harness.key(Qt.Key_Shift)                            # sound mode on
+    w.dmx_out.set_test_values(1, [255])                  # what the tester's sliders call
+    clock = watch_with(w.engine, FakeClock())
+    stall(w.engine, clock)
+    assert w.engine.audio_stalled
+    assert w.dmx_out.active and not w.safety.triggered
+    n = len(dmx_packets())
+    wait_until(lambda: len(dmx_packets()) >= n + 2)
+    after = frames()[n:]
+    assert all(f[0] == 255 for f in after)
+    assert bytes(512) not in after
+
+
+# ── No input device (P6) ─────────────────────────────────────────────────
+
+def test_dmx_and_the_tester_work_with_no_input_device(make_window):
+    import pyaudio as fake_pyaudio
+    fake_pyaudio.devices[:] = [{'index': 0, 'name': 'Fake Speakers', 'maxInputChannels': 0}]
+    harness = make_window()
+    w = harness.window
+    assert not w.engine.audio.is_open
+    set_mode(harness, 'DMX')
+    w.dmx_out.set_test_values(1, [255])
+    n = len(dmx_packets())
+    wait_until(lambda: len(dmx_packets()) >= n + 2)
+    assert all(f[0] == 255 for f in frames()[n:])

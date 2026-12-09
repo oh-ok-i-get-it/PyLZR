@@ -257,14 +257,3 @@ class AttributeSet:
         if not attribute.layered and key.layer != DEFAULT_LAYER:
             raise ValueError(f'{key.name} belongs to the whole fixture, so it has no layer ("{key}")')
         return key, attribute.validate(value)
-
-    def validate_state(self, state: Mapping['AttrKey | str', Any]) -> dict[AttrKey, Any]:
-        """A whole state ({'size': 0.5, 'pos_x@b': -0.2, …}) checked, with
-        keys as AttrKeys. 'size' and 'size@a' together are an error."""
-        checked: dict[AttrKey, Any] = {}
-        for raw_key, value in state.items():
-            key, value = self.validate(raw_key, value)
-            if key in checked:
-                raise ValueError(f'"{key}" is given twice')
-            checked[key] = value
-        return checked

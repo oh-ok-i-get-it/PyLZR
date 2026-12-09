@@ -7,6 +7,7 @@
 """
 
 import importlib.util
+import math
 import os
 import sys
 from pathlib import Path
@@ -41,6 +42,25 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture
+def styled_app(qapp):
+    """The app with PyLZR's real look (fonts, palette, stylesheet), put back
+    afterwards so other tests keep running unstyled."""
+    import pyqtgraph as pg
+
+    from pylzr.gui import style
+    saved = (qapp.style().objectName(), qapp.palette(), qapp.font(), qapp.styleSheet(),
+             pg.getConfigOption('background'), pg.getConfigOption('foreground'), pg.getConfigOption('antialias'))
+    style.apply(qapp)
+    yield qapp
+    name, palette, font, sheet, background, foreground, antialias = saved
+    qapp.setStyleSheet(sheet)
+    qapp.setStyle(name)
+    qapp.setPalette(palette)
+    qapp.setFont(font)
+    pg.setConfigOptions(background=background, foreground=foreground, antialias=antialias)
+
+
 @pytest.fixture(autouse=True)
 def _fresh_state(tmp_path):
     """Every test starts on a simulated macOS with default devices and no
@@ -50,6 +70,11 @@ def _fresh_state(tmp_path):
     fake_pyaudio.reset()
     fake_udp.reset()
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / 'config'))
+    yield
+    # Widgets a test let go of with deleteLater() are deleted now: no event
+    # loop runs between tests, and left alive they pile up and slow every
+    # later stylesheet change
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 @pytest.fixture(autouse=True)
@@ -67,6 +92,16 @@ def _no_real_network(monkeypatch):
                                                               broadcasts=lambda: ['10.255.255.255']))
 
 
+@pytest.fixture(autouse=True)
+def _no_audio_stalls(monkeypatch):
+    """Most windows and engines in the suite live a while with no audio
+    delivered; a real stall check would send the quiet cue in the middle of
+    unrelated tests. Stall tests turn it back on (tests/test_stall.py and the
+    stall sections of the engine, window and safety tests)."""
+    import pylzr.engine as engine
+    monkeypatch.setattr(engine, 'STALL_TIMEOUT_S', math.inf)
+
+
 @pytest.fixture(params=['win', 'mac'])
 def os_name(request):
     """Run the test once per simulated OS (MIDI backend)."""
@@ -81,8 +116,8 @@ def make_window(qapp):
 
     created = []
 
-    def factory() -> WindowHarness:
-        harness = WindowHarness(MainWindow())
+    def factory(**kwargs) -> WindowHarness:
+        harness = WindowHarness(MainWindow(**kwargs))
         created.append(harness)
         return harness
 

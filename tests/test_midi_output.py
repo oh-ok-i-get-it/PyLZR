@@ -1,4 +1,5 @@
 import gc
+import threading
 
 import pytest
 import rtmidi as fake_rtmidi
@@ -103,3 +104,176 @@ def test_close_releases_port():
     gc.collect()
     assert not m.connected and fake_rtmidi.live_virtual == []
     m.close()   # safe to call twice
+
+
+# ── Emergency stop ───────────────────────────────────────────────────────────
+
+ALL_OFF = [0xB0, 123, 0]
+
+
+def connect_named() -> tuple[MIDIOutput, str]:
+    fake_rtmidi.ports.append('PyLZR-MIDI 1')
+    return connect(MIDIOutput()), 'PyLZR-MIDI 1'
+
+
+def test_panic_sends_all_notes_off_then_the_note_on_and_off(os_name):
+    m, port = connect_named()
+    assert m.panic(106) is True
+    assert fake_rtmidi.sent == [(port, ALL_OFF), (port, [0x90, 106, 112]), (port, [0x80, 106, 0])]
+
+
+def test_panic_without_a_note_sends_only_all_notes_off():
+    m = connect(MIDIOutput())
+    assert m.panic() is False
+    assert [msg for _, msg in fake_rtmidi.sent] == [ALL_OFF]
+
+
+def test_panic_while_disconnected_sends_nothing():
+    fake_rtmidi.reset('win')
+    m = connect(MIDIOutput())
+    assert m.panic(106) is False
+    assert fake_rtmidi.sent == []
+
+
+def test_panic_keeps_going_when_a_send_fails(caplog):
+    m = connect(MIDIOutput())
+    real = m.midiout.send_message
+    calls = []
+
+    def flaky(message):
+        calls.append(message)
+        if len(calls) == 1:
+            raise fake_rtmidi.RtMidiError('driver hiccup')
+        real(message)
+
+    m.midiout.send_message = flaky
+    assert m.panic(106) is True
+    assert [msg for _, msg in fake_rtmidi.sent] == [[0x90, 106, 112], [0x80, 106, 0]]
+    errors = [r for r in caplog.records if r.levelname == 'ERROR']
+    assert len(errors) == 1 and '[176, 123, 0]' in errors[0].getMessage()
+
+
+def test_panic_returns_false_when_the_note_on_fails():
+    m = connect(MIDIOutput())
+    real = m.midiout.send_message
+
+    def no_note_on(message):
+        if message[0] == 0x90:
+            raise fake_rtmidi.RtMidiError('driver hiccup')
+        real(message)
+
+    m.midiout.send_message = no_note_on
+    assert m.panic(106) is False
+
+
+def test_panic_on_a_port_closed_underneath_does_not_raise(caplog):
+    m = connect_named()[0]
+    m.midiout.close_port()                 # the fake then raises InvalidUseError on every send
+    assert m.panic(106) is False
+    assert any(r.levelname == 'ERROR' for r in caplog.records)
+
+
+def test_panic_from_another_thread():
+    m, port = connect_named()
+    t = threading.Thread(target=m.panic, args=(106,))
+    t.start()
+    t.join()
+    assert fake_rtmidi.sent == [(port, ALL_OFF), (port, [0x90, 106, 112]), (port, [0x80, 106, 0])]
+
+
+def test_a_pending_note_off_still_arrives_after_panic():
+    m = connect(MIDIOutput())
+    m.press_note(64)
+    m.panic(106)
+    wait_for_note_offs()
+    assert [msg for _, msg in fake_rtmidi.sent] == [
+        [0x90, 64, 112], ALL_OFF, [0x90, 106, 112], [0x80, 106, 0], [0x80, 64, 0]]
+
+
+# ── Last note (design Q21) ───────────────────────────────────────────────────
+
+SPACE = 106
+
+
+def note_ons_sent() -> list[int]:
+    return [msg[1] for _, msg in fake_rtmidi.sent if msg[0] == 0x90]
+
+
+def test_last_note_is_the_last_note_on_sent():
+    m = connect(MIDIOutput())
+    assert m.last_note is None
+    m.press_note(64)
+    assert m.last_note == 64
+    m.panic(SPACE)
+    assert m.last_note == SPACE
+    m.panic()                                    # all notes off only
+    assert m.last_note == SPACE
+    m.forget_last_note()
+    assert m.last_note is None
+    m.press_note(64)
+    m.close()
+    assert m.last_note is None
+    m.open(m.default_port())
+    assert m.last_note is None
+
+    m.press_note(64)
+    real = m.midiout.send_message
+
+    def fails_on_70(message):
+        if message[:2] == [0x90, 70]:
+            raise fake_rtmidi.RtMidiError('driver hiccup')
+        real(message)
+
+    m.midiout.send_message = fails_on_70
+    with pytest.raises(fake_rtmidi.RtMidiError):
+        m.press_note(70)
+    assert m.last_note == 64                     # a failed send doesn't count
+    m.close()                                    # drops the pending Note OFF, so it can't land in a later test
+
+
+def test_skip_if_last_skips_only_a_repeat():
+    m = connect(MIDIOutput())
+    m.press_note(SPACE, skip_if_last=True)
+    m.press_note(SPACE, skip_if_last=True)
+    assert note_ons_sent() == [SPACE]
+    m.press_note(82)
+    m.press_note(SPACE, skip_if_last=True)
+    assert note_ons_sent() == [SPACE, 82, SPACE]
+    m.press_note(SPACE)                          # the keyboard's path: never skips
+    m.press_note(SPACE)
+    assert note_ons_sent() == [SPACE, 82, SPACE, SPACE, SPACE]
+    wait_for_note_offs()
+
+
+def test_panic_skips_its_note_when_it_is_already_the_last_note():
+    m = connect(MIDIOutput())
+    m.press_note(SPACE)
+    before = len(fake_rtmidi.sent)
+    assert m.panic(SPACE) is False
+    assert [msg for _, msg in fake_rtmidi.sent[before:]] == [ALL_OFF]
+    m.press_note(82)
+    before = len(fake_rtmidi.sent)
+    assert m.panic(SPACE) is True
+    assert [msg for _, msg in fake_rtmidi.sent[before:]] == [ALL_OFF, [0x90, SPACE, 112], [0x80, SPACE, 0]]
+    wait_for_note_offs()
+
+
+def test_panic_and_a_skipping_press_on_two_threads_send_space_once():
+    m = connect(MIDIOutput())
+    real = m.midiout.send_message
+    main = threading.current_thread()
+    result = {}
+    stopper = threading.Thread(target=lambda: result.setdefault('panic', m.panic(SPACE)))
+
+    def send(message):
+        if message[:2] == [0x90, SPACE] and threading.current_thread() is main and not stopper.is_alive()                 and 'panic' not in result:
+            stopper.start()                      # the stop arrives while press_note is sending SPACE
+            stopper.join(0.05)                   # with the check under the lock, it is still waiting
+        real(message)
+
+    m.midiout.send_message = send
+    m.press_note(SPACE, skip_if_last=True)
+    stopper.join()
+    assert note_ons_sent() == [SPACE]
+    assert result['panic'] is False
+    wait_for_note_offs()

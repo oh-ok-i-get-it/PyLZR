@@ -1,0 +1,294 @@
+# Handoff
+
+## Current state
+
+Branch `hayden/components-pt3`. Tasks 1–7 are committed (Task 5 as `211618f`, Task 6 as `22d1942`, the Task 7
+plan as `f8a2e06`, Task 7 as `4db39f7`), the audit as `ffc3c35`.
+
+**Task 7 (P6, start without an input device) is committed as `4db39f7`.** Suite: 1451 passed (1428 + 23, as
+planned). That completes D2.5 (Tasks 1–7).
+
+Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
+Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
+
+**Task 10 (component 12: docs, v0.6.0 and P13) is built, not committed.** Plan: `docs/plans/task-10-docs-v060.md`
+(`83aaecb`). Suite: 1533 passed (1526 − 1 + 8, as planned). This finishes D2 and D2.5: the branch is v0.6.0.
+
+What changed (Task 10), as in the plan's §2:
+- P13: `PatternChannel.allows`, `Renderer.defaults`, `FixtureLibrary.source` (with `_sources`),
+  `AttributeSet.validate_state` and `Tone.NOTICE` removed; `_choose` returns the value alone and `_Candidate` lost
+  its unused `source` field (item 29). Their tests check the same facts another way; `test_bad_states` lost its
+  "given twice" case (`test_renderer.py` covers it).
+- README: version 0.6.0; a Features bullet; Project Structure (`ROADMAP.md`, `docs/`, `fixtures/`); "The tester"
+  (three tabs); a new "Fixtures and patterns" section (patch, Attributes tab, Patterns tab, your fixtures folder);
+  Saved Settings points at the fixtures folder; Creator's Commentary corrected (ASSUMPTION(Q28), item 30).
+- New `docs/fixtures.md`: the format reference (where files live, reading rules, the 26 core attributes, profiles,
+  bindings and the five mapping types, safety rules, patterns, `vocabulary.json`, `patch.json`), with three complete
+  examples.
+- Version 0.6.0 in `pyproject.toml`, README and `uv.lock` (`uv lock --offline`: one line). The local `.venv` was
+  synced (`uv sync --offline --inexact`), so `pylzr.__version__` says 0.6.0.
+- New `tests/test_docs.py` (8 tests): one version everywhere, the examples load (the binding resolves against the
+  shipped profile and renders), every JSON block parses, every core attribute is documented, relative links lead to
+  files.
+- ROADMAP: D2 and D2.5 under Done as v0.6.0, with the open hardware checks; P13, I6 and I9 marked done. The design
+  note, AUDIT (P13, section 5 row 3) and PLAN updated.
+
+Results (Task 10):
+- `pytest -q`: 1533 passed, three runs in a row (14.47 s, 14.43 s, 14.44 s). `ruff check .`: clean.
+  `tests/golden/` unchanged. `uv lock --check --offline`: passes.
+- `git grep` finds none of the removed names in `src/` or `tests/`.
+- Regression table (plan §8.4): all 7 rows caught (`scratchpad/regress10.py`); every file restored byte for byte.
+- README anchors checked by hand: `#fixtures-and-patterns` and `#your-fixtures-folder` match their headings; nothing
+  linked to the old `#channel-tester`.
+
+**Task 9 (component 11 part 2: the Patterns tab) is committed as `789f0e8`.** Suite: 1526 passed (1476 + 50: the
+49 planned and one more, item 25).
+
+What changed (Task 9), as in `docs/plans/task-9-patterns-tab.md` §2:
+- New `gui/pattern_library.py`:
+  - `PatternLibraryTab`, the tester's third tab. Browse on layer A (Q23) with the rest at the fixture's defaults (Q24)
+    and Power sent as 'off' until turned on.
+  - The form follows the browser (Q25): name with a suggestion, category plus "New category…", and a `LevelRow` per
+    scale.
+  - Save adds or replaces in place; Delete asks first (Q26).
+  - The TAGGED list; clicking a row browses to it.
+  - It emits `binding_edited(Binding, str)` and `vocabulary_edited(Vocabulary, str)` and never writes files.
+  - The cards sit in a scroll area.
+- `gui/main_window.py`: `_on_binding_edited`, `_on_vocabulary_edited` and `_save_failed`. They save your copy, log,
+  and refresh both tester tabs; a failed save logs an ERROR and shows in the tab.
+- `gui/dmx_tester.py`: the Patterns tab, and the window height 600 → 660 (item 26). `gui/style.py`: a `list` role
+  for the TAGGED list. `gui/__init__.py` exports the tab.
+- Tests: new `test_pattern_library.py` (42); `test_dmx_tester.py` (tab list, plus one reset test);
+  `test_main_window_attributes.py` (three tabs, plus 7 Patterns tests).
+
+Results (Task 9):
+- `pytest -q`: 1526 passed, three runs in a row (14.24 s, 14.23 s, 14.24 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- Each of Q23–Q27 is marked `# ASSUMPTION(Q<n>)` in `pattern_library.py`.
+- Regression table (plan §8.5): all 15 rows caught (`scratchpad/regress9.py`); every file restored byte for byte
+  (two tests were tightened first, item 27).
+- A styled screenshot was checked: no clipping or overlap at 660×660.
+- Manual and hardware checks (plan §8.6) **not run**: tag three patterns, restart, see them in the Attributes tab and
+  on the laser.
+
+**Task 8 (component 11 part 1: I5, I6, I9) is committed as `39dfa7f`.** Suite: 1476 passed (1451 + 25, as planned).
+
+What changed (Task 8), as in `docs/plans/task-8-pattern-cell.md` §2:
+- New `gui/pattern_cell.py`: `PatternCell` (was the tester's `_PatternCell`), `RawPatternPicker` (its untagged
+  picker as a widget, for Task 9's browser), `default_raw`, `SOURCES`, `NO_TAGS`.
+- `gui/widgets.py`: `scroll_safe` (one wheel event filter instead of three subclasses), `scroll_safe_combo`,
+  `fill_combo`, `select_data`.
+- `gui/panel_style.py`: `attribute_label`, `choice_label` (moved; still importable from `attribute_tester`).
+- `gui/attribute_tester.py`: 789 → 522 lines.
+- `gui/settings_panel.py`: the shared combo helpers (`NAME_CHARS = 32`); the Audio In / MIDI / DMX details are
+  `ElidedLabel`s capped at `DETAIL_W = 120` px. The Audio In tooltip is the reason, else the full name.
+- I9: `antialias=True` set in `style.apply`, no longer in `SpectrumWidget`; `styled_app` restores it.
+- Tests: new `test_pattern_cell.py`; sections in `test_widgets.py`, `test_settings_panel.py`, `test_style.py`,
+  `test_spectrum_widget.py`; the wheel test in `test_attribute_tester.py` now sends through Qt over three controls;
+  `tagged_gruolin()` moved to `tests/shipped.py`.
+
+Results (Task 8):
+- `pytest -q`: 1476 passed, three runs in a row (12.65 s, 12.56 s, 12.50 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- Screenshots (plan §7.1–2): the Attributes tab is pixel-identical before and after in all four states. The Settings
+  panel differs only around the DMX status: the new labels are 2 px wider than the old, so the DMX group sits 1 px
+  further left.
+- Regression table (plan §7.6): all 13 rows caught (`scratchpad/regress8.py`); every file restored byte for byte.
+- Manual checks (plan §7.7) **not run**: scrolling over the Attributes tab's controls, a long audio name in Settings.
+
+What changed (Task 7), as in `docs/plans/task-7-no-input-device.md` §2:
+- `audio_input.py`: a failed open at construction (no device, busy, PortAudio failing to start) leaves no stream,
+  `device_name` None, `error` with the reason, one WARNING; `is_open`; `start()`/`stop()` record whether capture is
+  wanted, and `switch_device`/`refresh_devices` start the new stream from that (also after PortAudio ended the old
+  one); rescan looks for the last device opened, or the saved one; a saved device that can't be opened falls back to
+  the default (ASSUMPTION(Q22)); a failed rescan leaves the no-input state.
+- `engine.py`: the stall check is skipped while no input is open.
+- `settings_panel.py`: `set_audio_status(…, reason=)` sets the tooltip; `set_audio_devices(…, None)` selects nothing,
+  placeholder "Choose a device" / "No devices found".
+- `main_window.py`: `_show_audio_device()` shows the name or "No input device" with the reason; reset always shows
+  the state; a failed rescan lists the devices with none selected (and the reason as tooltip).
+- Fake PyAudio: no default input when there is no input device; `fail_init`.
+- Tests: 23 new ids in `test_audio_input.py`, `test_engine.py`, `test_settings_panel.py`, `test_main_window.py`,
+  `test_main_window_dmx.py`; `test_failed_open_releases_portaudio` replaced, `test_failed_refresh_leaves_a_safe_object`
+  extended. README ("No microphone?"), PLAN, AUDIT.
+
+Results (Task 7):
+- `pytest -q`: 1451 passed, three runs in a row (13.04 s, 13.10 s, 13.26 s). `ruff check .`: clean. `tests/golden/`
+  unchanged.
+- Regression table (plan §7): every row checked by a script that breaks the guard, runs its tests and restores the
+  file (the `_pa` guard row split into two, `get_input_devices` and `close`); every guard's tests failed, and
+  `git diff --stat` was identical before and after.
+- Manual checks (plan §7, 1–3) **not run**: they need the machine's audio settings.
+
+
+Task 6 notes (kept for reference):
+
+What changed (Task 6), as in `docs/plans/task-6-audio-stall.md` §3:
+- New `src/pylzr/audio/stall.py` (`StallWatch`, `StallEvent`), exported from `pylzr.audio`.
+- `engine.py`: `STALL_TIMEOUT_S = 2.0`, `STALL_CHECK_MS = 250`; chunks stamped on PortAudio's callback thread
+  (`_on_audio_chunk`); a 250 ms check timer from `start()` to `stop()`; on a stall: analyzer reset, `_last_averages`
+  dropped, `go_quiet()` with sound mode on, `audio_status_changed(False, 'No audio')`, one WARNING; on recovery one
+  INFO and `(True, <device>)`; start, switch and rescan restart the wait; `set_sound_mode(True)` during a stall sends
+  the quiet cue.
+- `sound_mode.py`: `go_quiet()`; the SPACE cue goes out with `skip_if_last=True` (ASSUMPTION(Q21)).
+- `midi_output.py`: `last_note` / `forget_last_note()`, reset on close/open; `press_note(…, skip_if_last=)` checks and
+  sends under the send lock; `panic(note)` skips a repeat of the last note and returns False (the arm stays set).
+- `skip_if_last` keyword on `NoteOutput`, `OutputSwitch`, `DMXOutput` (ignored there). `analyzer._reset` → `reset`.
+- `main_window.py`: `audio_status_changed` → the Settings Audio In dot; `forget_last_note()` next to `_rearm_space()`
+  when Control Mode switches to MIDI; docstring.
+- Tests: autouse `_no_audio_stalls` (conftest); `FakeClock`, `watch_with`, `stall` (helpers); `tests/test_stall.py`
+  and new sections in the sound-mode, analyzer, MIDI, switch, engine, window, DMX-window and safety tests.
+- `README.md` ("New audio inputs"), `PLAN.md` (Task 6 DONE), `docs/AUDIT.md` (P4 row, D2.5 row). The design doc
+  needed no change.
+
+Results (Task 6):
+- `pytest -q`: 1428 passed, three runs in a row (11.86 s, 11.92 s, 12.00 s). `ruff check .`: clean. `tests/golden/`
+  unchanged; `test_pipeline_golden.py` passes unchanged.
+- Between step 5 and step 9 of the checklist exactly the two Task 3 tests the plan predicted failed, and passed again
+  once the window forgets the last note on Control Mode.
+- The real-timer test (#26) and the two-thread SPACE test (#16): 20 runs each, all passed.
+- Added time: the new tests' calls total 0.79 s (`--durations=0`), the slowest the real-timer test.
+- Regression table (plan §8): all 16 rows checked by a script that breaks each guard, runs its tests and restores the
+  file; every guard's tests failed, and `git diff --stat` was identical before and after.
+- Manual checks (plan §8, 1–5) **not run**: they need the microphone, SoundSwitch and the laser.
+
+What changed (Task 5):
+- `engine.py` `_process_chunk`: gain, then `_process_audio.emit` (queues the FFT), then level, then `waveform_ready`.
+- `engine.py` `_on_spectrum`: count the frame, split, push, sound mode, `averages_ready` / `modes_updated`, and
+  `spectrum_ready` last. No values change.
+- `tests/test_engine.py`: `test_cue_logic_runs_before_display_redraws` (DirectConnection recorders; 20 chunks = one
+  window; per chunk `_process_audio < waveform_ready`; `modes_updated` before the window's last `spectrum_ready`).
+
+Results (Task 5):
+- `pytest -q`: 1391 passed, three runs in a row (11.64 s, 11.60 s, 11.60 s). `ruff check .`: clean. `tests/golden/`
+  unchanged (`git status` shows only engine.py, test_engine.py, PLAN.md and this file). `test_pipeline_golden.py` passes
+  unchanged.
+- With the old `engine.py` restored (from `HEAD`), the new test fails (the other 18 engine tests pass); the fix was put
+  back afterwards.
+- No manual checks: the plan lists none for this task.
+
+Results (Task 4):
+- `pytest -q`: 1390 passed, three runs in a row (11.55 s, 11.86 s, 11.61 s; baseline 11.57 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- Added suite time: the 12 new tests run in 0.42 s together (`--durations=0`; slowest: the close-order window test,
+  0.05 s). Under the 0.5 s target.
+- Timing tests (`-k` list from the plan, 8 tests) passed 20 runs out of 20.
+- Regression checks, each restored afterwards (the full suite passes again, `git diff` shows only the task's work):
+  `event()` passing everything fails #1, #2, #3; `set()` calling `_sync()` fails #1, #2, #5, #7, #10; timeout not
+  connected fails #3, #12; no restart fails #5; no flush in `closeEvent` fails #10, #11; flush after
+  `engine.shutdown()` fails #10; flush before `dmx_out.stop()` fails #10; `clear()` without the timer stop fails #7.
+  Every guard caught its regression (a few also caught extra tests, which the plan allows).
+- The manual checks in plan section 8 (1-3) were **not run** (they start the app; the laser/MIDI/DMX paths are not
+  safe to drive from here). Only the tests ran.
+
+Results (Task 3):
+- `pytest -q`: 1379 passed (1373 after `efa64b9`), three runs in a row. `ruff check .`: clean. `tests/golden/`
+  unchanged.
+- Race and ordering tests (`-k "dark or show_frame or in_flight or being_sent or two_stops"`): 20 runs in a row, all
+  passed.
+- Each fix was removed in turn and its test failed 5 runs out of 5: the DMX send lock, the SPACE lock, the flag
+  check, the second blackout, the panic ids in `start()`, `_may_be_lit`, the re-arm order and the port re-arm. Every
+  file was restored byte for byte.
+- The manual checks in plan section 8 (1-5) were **not run**: they start the app, drive DMX/MIDI to real ports, or
+  need the laser. Only the fake-socket / fake-rtmidi tests ran.
+
+## Next task
+
+Review Task 10 (built, not committed; items 29–30 below), and decide Q28 (plan §10). After that: merging the branch
+as v0.6.0 is your call, then the D3 prep refactors in the order in `ROADMAP.md`.
+
+Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
+marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).
+
+Still to confirm from Task 7: ASSUMPTION(Q22) (item 18) and items 19–20 below. Also still open, per
+"After task 7" in PLAN.md: (1) hardware check (you): close PyLZR while
+the Gruolin is lit; pull the node's cable, then plug it back; note what the CR011R does without DMX (hold or dark) and
+record it in the README's DMX section. (2) After component 11 (Tasks 8–9): component 12, then the D3
+prep refactors, in the order in `ROADMAP.md`.
+
+## Assumptions and deviations to confirm
+
+1. **ASSUMPTION(Q11)** (from the plan): SPACE's arm is used up only when SPACE actually reaches the MIDI port. A stop
+   with no open port, or a failed Note ON, leaves it armed. One line in `MainWindow._midi_emergency_stop`.
+2. `__main__.py`: the plan's snippet left out the `if __name__ == '__main__': main()` block. I kept it, since
+   `python -m pylzr` needs it.
+3. Plan test 7.4 #7 (`test_panic_never_raises`): the autouse `_no_real_network` fixture sets monkeypatch up first, so
+   it is torn down after the `out` fixture's `close()`. The test undoes its patch with `monkeypatch.context()`; the
+   section comment in `tests/test_dmx_output.py` now says so.
+4. Plan tests 22 and 23 (FFT thread): replacing `FFTWorker.process` with a `pyqtSlot` wrapper never gets called
+   (PyQt registered the original as the slot). The tests make the first `np.fft.rfft` call on a non-main thread raise
+   instead, which raises inside the real `process` on the FFT thread. Behaviour under test is the same.
+5. Test 7.5 #34 patches the global `atexit.register` for the length of one test; `monkeypatch` restores it.
+6. The deterministic SPACE test (7.5 #28) swaps the window's class for a subclass with a `_space_armed` property, to
+   pause the first stop between reading and clearing the arm. It's the only way to stop a thread inside that
+   one-statement test-and-clear without changing the production code for the test.
+7. Source and test files keep CRLF endings in the working tree; git normalises them (autocrlf).
+8. Task 4: `get_logger` is imported as `from ..core.app_logger import get_logger`, placed after the `..core` import
+   block as the plan says (alphabetical before `..dmx`). Nothing else differed from the plan.
+9. Task 4, test #10 (`test_closing_right_after_a_change_writes_it_after_the_blackout`) counts all-zero DMX frames
+   seen when `flush` runs, as the plan says. Moving the flush before `dmx_out.stop()` does fail it, so the count
+   does discriminate in practice.
+10. **Task 5, deviation to confirm:** the plan says to emit `spectrum_ready` last, but `_on_spectrum` returned early on
+    the frames that don't complete an averaging window. Moving the emit to the end of the old shape would have dropped
+    `spectrum_ready` on most frames (19 of 20 at the default count rate). I replaced the early return with an
+    `if result is not None:` block so `spectrum_ready` still fires on every frame, after the cue. Emitted frames and
+    values are unchanged (the golden test confirms).
+11. Task 5: the ordering test pairs `modes_updated` with the window's last `spectrum_ready`, since `modes_updated` only
+    fires once per window; the plan's "for each frame" holds for the frames that produce a cue.
+12. **Task 6, to confirm: ASSUMPTION(Q21)**: no automatic SPACE (sound mode's quiet cue, the emergency stop) when SPACE is
+    already the last note sent on the MIDI port (plan §2). It changes Task 3 code (`MIDIOutput.panic`
+    skips a repeat SPACE; `_on_control_mode_changed` forgets the last note) and one sound-mode behaviour: turning sound
+    mode off and on in quiet music no longer resends SPACE when SPACE was the last note sent. Q15–Q20 are decided.
+13. **"When" for the folded-in items was my choice** (the decision was only "fold in"): I6 and I9 with component 11
+    part 1, P11 with D3 prep 2, P10 with D5, P13's removals in component 12.
+14. HANDOFF previously said Task 5 was "implemented, not committed"; it was committed as `211618f`. The old Task 5
+    notes below are kept for reference.
+15. **Task 6, test #24 differs from the plan:** the plan advanced the fake clock 1.9 s and then 1.9 s with one check
+    at the end. That check is late (3.8 s > 2 s since the previous one), so it restarts the wait and would pass even
+    with the stamp in the wrong place. The test checks every 0.25 s instead, like the timer, and then does fail with
+    the stamp moved to `_process_chunk` (regression table).
+16. Task 6, test #11 covers both dual-mode states in one test id (the plan's count of 37 assumes one), and test #13
+    closes its port at the end: otherwise its last Note OFF, still pending, lands in the next test's MIDI log.
+17. Task 6: new test sections were appended at the end of each test file rather than at the line numbers the plan
+    gave. `stall.py` and `test_stall.py` use CRLF like the rest of the working tree.
+18. **Task 7, to confirm: ASSUMPTION(Q22)**: at startup, a saved input device that exists but can't be opened falls
+    back to the system default (with a WARNING), as rescan already does; PyLZR starts with no input only if the
+    default fails too. The alternative is to start with no input and say so.
+19. **Task 7 folds in a fix found while planning:** `switch_device` / `refresh_devices` reopen the new stream only if
+    the old one `is_active`. After a WASAPI unplug PortAudio ends the stream, so ↻ (which Task 6's warning tells the
+    user to press) reopens the device stopped. The design's "capture wanted" state fixes it (plan §1, test #8).
+20. Task 7, small additions to the plan: after a failed rescan the status tooltip also gives the reason (as for
+    "No input device"), and the Settings dot gets the same tooltip as the status text. Nothing else differed.
+21. Task 8: `attribute_tester.py` came out at 522 lines (the plan estimated about 560). `pattern_cell.py` has a
+    small `_quiet_select` helper for the cell's four quiet selections.
+22. Task 8, regression row "PatternCell.set_value selects its source with signals": the plan names #17–20, but the
+    `none` case can't catch it (the source is already None, so nothing changes or emits). The row checks the other
+    three, which fail.
+23. Task 8: the new wheel test sends a step each way (up and down) rather than one, so a guard that only blocks one
+    direction would be caught too.
+24. **Found, not changed (pre-existing):** `tests/test_widgets.py` run on its own fails
+    `test_elided_combo_shortens_only_what_does_not_fit` and `test_elided_combo_shows_its_placeholder`, also at
+    `a4f7465` before Task 8 (checked with the changes stashed). They pass in the full suite: they depend on a font
+    or style an earlier test leaves behind. Worth fixing separately, e.g. by giving them `styled_app`.
+25. **Task 9, one test more than planned:** `test_power_off_is_sent_even_when_the_fixture_defaults_to_on`. On the
+    Gruolin, an unset Power and an explicit 'off' both send 0, so the planned regression row ("power left unset")
+    couldn't be caught. The new test uses a Gruolin binding whose base turns On/Off to 255.
+26. **Task 9, the tester window is taller:** 660 px instead of 600 (`dmx_tester.HEIGHT`). The Patterns tab needs about
+    593 px with the Gruolin's three scales. The plan didn't foresee this: at 600 the window grew by itself when the tab
+    was shown. The tab's cards are also in a scroll area, so your own scales (more rows) scroll instead of growing
+    the window. The Channels faders and the Attributes grid just get 60 px more.
+27. Task 9: two tests were tightened after the regression table first missed two rows:
+    - `test_no_pattern_cannot_be_saved` also checks that no error shows. The library refuses "no pattern" too, so
+      the disabled button's only visible effect is the missing error.
+    - `test_browsing_to_a_tagged_pattern_selects_its_row` counts the sends of the first browse, where the row gets
+      selected.
+28. Task 9, cosmetic: in the TAGGED list the selected row's text sits a few pixels right of the other rows (a Qt
+    style-sheet quirk with `::item:selected`). Left as is; worth a look with the hardware check.
+29. Task 10, beyond the plan: with `FixtureLibrary._sources` gone, nothing read the source half of `_choose`'s
+    `(source, value)` result, so `_choose` returns the value alone and `_Candidate` lost its `source` field. Also, the
+    plan's replacement for `test_renderer.py:277` (`render({}).values[7] == 0`) was wrong: layer b's pattern mapping
+    sends its "no pattern" value (5) there. The test checks the channel's profile default instead; the plan says so.
+30. **Task 10, to confirm: ASSUMPTION(Q28)**: in the README's Creator's Commentary, only stale facts changed: a
+    v0.6.0 bullet added to "Recent versions", "Fixture profiles" dropped from the next-work list, a pointer to
+    `ROADMAP.md`, and the two C++/OLA/Windows paragraphs replaced by one saying the C++ version is shelved and why.
+    Every other sentence is word for word. Alternatives: leave the section to you, or rewrite it.

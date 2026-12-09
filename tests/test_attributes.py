@@ -185,19 +185,19 @@ def test_unknown_attribute_has_a_hint():
         AttributeSet()['sise']
 
 
-def test_validate_state_normalises_keys_and_values():
-    state = AttributeSet().validate_state({'size': 1, 'pos_x@b': -0.5, 'power': 'on'})
-    assert state == {AttrKey('size'): 1.0, AttrKey('pos_x', 'b'): -0.5, AttrKey('power'): 'on'}
-    assert all(isinstance(k, AttrKey) for k in state)
+def test_validate_normalises_keys_and_values():
+    attributes = AttributeSet()
+    checked = [attributes.validate(key, value) for key, value in (('size', 1), ('pos_x@b', -0.5), ('power', 'on'))]
+    assert checked == [(AttrKey('size'), 1.0), (AttrKey('pos_x', 'b'), -0.5), (AttrKey('power'), 'on')]
+    assert all(isinstance(key, AttrKey) for key, _ in checked)
 
 
-@pytest.mark.parametrize('state, message', [
-    ({'size': 0.5, 'size@a': 0.6}, '"size" is given twice'),
-    ({'power@b': 'on'}, 'power belongs to the whole fixture, so it has no layer'),
-    ({'sise': 0.5}, 'unknown attribute "sise"'),
-    ({'size': 2}, 'size must be a number from 0 to 1'),
-    ({'size@B': 0.5}, 'not a layer'),
+@pytest.mark.parametrize('key, value, message', [
+    ('power@b', 'on', 'power belongs to the whole fixture, so it has no layer'),
+    ('sise', 0.5, 'unknown attribute "sise"'),
+    ('size', 2, 'size must be a number from 0 to 1'),
+    ('size@B', 0.5, 'not a layer'),
 ])
-def test_bad_states(state, message):
+def test_bad_keys_and_values(key, value, message):                    # a key given twice: test_renderer.py
     with pytest.raises(ValueError, match=message):
-        AttributeSet().validate_state(state)
+        AttributeSet().validate(key, value)
