@@ -6,6 +6,7 @@ Design notes:
 - Tasks 1–7: `docs/design/safety-phase.md`.
 - Tasks 8–9 (component 11, the Patterns tab): `docs/design/d2-patterns-tab.md`.
 - Task 10 (component 12, docs and v0.6.0): no design note; the plan is `docs/plans/task-10-docs-v060.md`.
+- Task 11 (CI fixes): no design note; the plan is `docs/plans/task-11-ci-fixes.md`.
 
 Every task ends with:
 - `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7, 1476
@@ -16,6 +17,7 @@ Every task ends with:
 History of this plan:
 - Tasks 6 and 7 (P4, P6) were added on 13 Nov 2026, when the audit's deferred items were decided (`docs/AUDIT.md`).
 - Tasks 8 and 9 (component 11) were added on 8 Dec 2026, Task 10 (component 12) the same day.
+- Task 11 (CI fixes) was added on 8 Dec 2026, after the PR's CI failed on Python 3.11 and on Windows.
 
 Tags: **[mechanical]** = the change is fully specified here; **[careful]** = judgement calls, read the design first.
 
@@ -401,6 +403,29 @@ built as its assumption: factual corrections only.
 
 ---
 
-## After task 10
-- Merging the branch as v0.6.0 (your call; tag it then if you want one).
+## Task 11 — CI fixes: Python 3.11 and fresh Windows checkouts [mechanical]
+
+**Plan:** `docs/plans/task-11-ci-fixes.md`. CI fails 5 of the 9 `test` jobs on the PR; `main` passes all of them.
+
+**Change:**
+- **`fixtures/renderer.py`:** `Render.patterns` defaults through `field(default_factory=lambda: MappingProxyType({}))`.
+  Python 3.11's dataclasses reject a `MappingProxyType` default as mutable (it only became hashable in 3.12), so
+  `pylzr.fixtures` can't be imported on 3.11: 36 collection errors on every OS.
+- **`.gitattributes`:** `*.json text eol=lf`. With `core.autocrlf`, a fresh Windows checkout gives the Gruolin binding
+  CRLF, and `test_the_file_is_in_canonical_form` compares it byte for byte with what PyLZR writes (LF).
+- **`tests/test_portability.py` (new):** dataclass defaults are plain (a constant, a tuple, a name or `field(…)`), and
+  every tracked JSON file is `eol=lf`, so both show up in the local run, not only on CI.
+
+**Acceptance:**
+- A fresh clone passes on Python 3.11 and 3.12, on Windows.
+- Both new tests fail when their fix is undone.
+- No behaviour change: golden files unchanged.
+
+**Verify:** `pytest -q` ×3 (1535: 1533 + 2); `ruff check .`; fresh-clone runs on 3.12 and 3.11 in the scratchpad;
+the regression table (plan §8.4). After the push: every CI job on the PR passes.
+
+---
+
+## After task 11
+- Merging the branch as v0.6.0 once CI is green (your call; tag it then if you want one).
 - Then the D3 prep refactors, in the order in `ROADMAP.md`.
