@@ -47,7 +47,8 @@ def test_terminal_shows_every_level_in_the_console_format(console):
 
 
 def test_terminal_survives_characters_its_encoding_lacks():
-    """Windows pipes default to cp1252, which has no '→' (used in key logs)."""
+    """Windows pipes default to cp1252, which has no '→' (used in log lines,
+    e.g. the MIDI output's 'cue → note' DEBUG line)."""
     raw = io.BytesIO()
     stream = io.TextIOWrapper(raw, encoding='cp1252', write_through=True)
     handler = configure_console_logging(stream)

@@ -1,40 +1,30 @@
 from bisect import bisect_right
 from collections.abc import Sequence
-from ..core import DM_SEMITONE_OFFSET, MIDI_SPACE_NOTE
 from ..core.app_logger import Tone, get_logger
-from ..core.protocols import NoteOutput
+from ..core.cues import ModeCue
+from ..core.protocols import CueOutput
 
 log = get_logger('soundmode')
 
 
 class SoundMode:
-    """Maps windowed frequency averages to MIDI notes via a 4x4 mode matrix.
+    """Maps windowed frequency averages to cues via a 4x4 mode matrix.
 
     Maintains two independent threshold axes ('low' and 'high' band), each
     with three cutoff levels that divide the energy range into four modes
-    (0-3). The (low_mode, high_mode) pair selects a note from MODE_MAP, which
-    is sent through the injected NoteOutput.
+    (0-3). The (low_mode, high_mode) pair, with dual mode, makes a ModeCue,
+    which is sent through the injected CueOutput (the MIDI output turns it
+    into a note; core/cues.py).
 
     `enabled` is the app's Sound Mode switch: while it is off, callers skip
-    check_mode() and the keyboard plays notes instead.
-
-    Extension point: to route mode changes to DMX or other outputs alongside
-    (or instead of) MIDI, pass an output that dispatches to several systems.
+    check_mode() and the keyboard sends cues instead.
     """
-
-    # MODE_MAP[low_mode][high_mode] -> base MIDI note
-    MODE_MAP = {
-        0: {0: MIDI_SPACE_NOTE, 1: 60, 2: 61, 3: 62},
-        1: {0: 63,              1: 64, 2: 65, 3: 66},
-        2: {0: 67,              1: 68, 2: 69, 3: 70},
-        3: {0: 71,              1: 72, 2: 73, 3: 74},
-    }
 
     def __init__(
         self,
         low_thresholds:  Sequence[float],   # (quiet, mode 1, mode 2) cutoffs
         high_thresholds: Sequence[float],
-        output: NoteOutput,
+        output: CueOutput,
         dm_toggle_rate: int = 120,
     ):
         self._output = output
@@ -57,21 +47,11 @@ class SoundMode:
 
     def update_mode(self):
         lm, hm = self.low_mode, self.high_mode
-        midi_base = self.MODE_MAP[lm][hm]
-
-        if (not self.dm_on) or (midi_base == MIDI_SPACE_NOTE):
-            note       = midi_base
-            mode_label = 1
-        else:
-            note       = midi_base + DM_SEMITONE_OFFSET
-            mode_label = 2
-
-        self.dm_mode_label = mode_label
-        # ASSUMPTION(Q21): SPACE is never sent twice in a row on its own: the
-        # port skips it if it is already the last note (e.g. the emergency stop's)
-        self._output.press_note(note, skip_if_last=note == MIDI_SPACE_NOTE)
-        log.info(f'SoundMode: LOW={lm} HIGH={hm} | DualMode={mode_label} | MIDI={note}',
-                 extra={'tone': Tone.MODE})
+        cue = ModeCue(lm, hm, dual=self.dm_on and (lm, hm) != (0, 0))     # the quiet cue is never dual
+        self.dm_mode_label = 2 if cue.dual else 1
+        self._output.send(cue)
+        # Q31: the note is the MIDI output's business (it logs it at DEBUG)
+        log.info(f'SoundMode: LOW={lm} HIGH={hm} | DualMode={self.dm_mode_label}', extra={'tone': Tone.MODE})
 
     def reset(self):
         """Forget the last mode so the next check_mode() sends a note even if
@@ -86,9 +66,9 @@ class SoundMode:
             self.update_mode()
 
     def go_quiet(self) -> bool:
-        """The quiet cue (LOW 0 / HIGH 0: the SPACE note), as if the music had
-        stopped, unless that is already the mode. For when audio stops
-        arriving (docs/design/safety-phase.md Q15). Callers check `enabled`,
+        """The quiet cue (LOW 0 / HIGH 0, which MIDI plays as SPACE), as if
+        the music had stopped, unless that is already the mode. For when audio
+        stops arriving (docs/design/safety-phase.md Q15). Callers check `enabled`,
         as for check_mode(). Returns True if the cue was issued (a MIDI port
         whose last note is already SPACE skips it, Q21)."""
         if (self.low_mode, self.high_mode) == (0, 0):

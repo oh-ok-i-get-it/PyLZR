@@ -8,6 +8,7 @@ from PyQt5.QtCore import QObject, QTimer, Qt, pyqtSignal
 
 from ..core import DMX_CHANNELS, DMX_DEFAULT_NODE_IP, DMX_REFRESH_HZ
 from ..core.app_logger import Tone, get_logger
+from ..core.cues import Cue
 from .artnet   import ARTNET_PORT, PollReply, PortAddress, build_artdmx, next_sequence
 from .nodes    import NodeWatch
 from .udp      import UdpSender
@@ -61,7 +62,7 @@ def status_for(error: str | None, source: str | None, node_ip: str,
 
 
 class DMXOutput(QObject):
-    """DMX over Art-Net to one node (a core.protocols.NoteOutput).
+    """DMX over Art-Net to one node (a core.protocols.CueOutput).
 
     Holds a DMXUniverse and, while started, sends it to the node
     DMX_REFRESH_HZ times a second (DMX is a continuous stream: the node and
@@ -94,8 +95,8 @@ class DMXOutput(QObject):
     sending, and its answers make the state 'connected'. Some nodes never
     answer; they stay 'sending' and work just the same.
 
-    press_note() accepts cues so DMX can stand in for MIDI; it does nothing
-    until scenes exist (a later phase).
+    send() accepts cues so DMX can stand in for MIDI. It hands them to the
+    cue handler (the scene player, D3) and does nothing without one.
     """
 
     status_changed = pyqtSignal(str, str)   # state, detail
@@ -126,6 +127,7 @@ class DMXOutput(QObject):
         self._resumed_id  = 0                # the latest panic() start() has resumed from (GUI thread)
         self._may_be_lit  = False            # True from just before start()'s first frame until stop()'s blackout
         self.state, self.detail = 'off', 'Off'
+        self._cue_handler: Callable[[Cue], None] | None = None
 
         self._discovery = discovery
         self._watch = NodeWatch(PING_TICKS, ANSWER_TICKS)
@@ -293,9 +295,20 @@ class DMXOutput(QObject):
     def clear_test_values(self):
         self.universe.clear_overrides()
 
-    def press_note(self, note: int, *, skip_if_last: bool = False):
-        # skip_if_last is ignored: no SPACE look to toggle (D3's cue→scene is idempotent)
-        log.debug(f'DMX: cue {note} (no scenes yet — nothing to show)')
+    def set_cue_handler(self, handler: Callable[[Cue], None] | None):
+        """What send() hands cues to (D3: the scene player's on_cue). None:
+        cues are only logged."""
+        self._cue_handler = handler
+
+    def send(self, cue: Cue):
+        """A cue (a core.protocols.CueOutput). Goes to the cue handler while
+        sending; otherwise, or with none installed, it's logged at DEBUG and
+        nothing changes. An exception from the handler is not caught here: it
+        reaches the exception hook (emergency stop)."""
+        if self._cue_handler is not None and self.active:
+            self._cue_handler(cue)
+        else:
+            log.debug(f'DMX: cue {cue!r} (no scene player yet — nothing to show)')
 
     # ── Sending ─────────────────────────────────────────────────────────
 

@@ -25,7 +25,7 @@ Open questions continue the global numbering: Task 12 has Q29–Q31. The app obj
 Task 13 is planned, and the frame clock's after them.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1535 at the start; 1596 planned after Task 12.
+- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 - A regression table: break each guard, see its tests fail, restore the file byte for byte.
@@ -34,7 +34,7 @@ Tags: **[mechanical]** = the change is fully specified here; **[careful]** = jud
 
 ---
 
-## Task 12 — Cues instead of MIDI note numbers (I2) [careful]
+## Task 12 — Cues instead of MIDI note numbers (I2) [careful] — DONE
 
 - Design: `docs/design/cue-abstraction.md`.
 - In-depth plan: `docs/plans/task-12-cues.md`.

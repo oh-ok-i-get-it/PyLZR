@@ -29,7 +29,7 @@ suggested order of attack.
 | P12 | PyQt6 spike | adopted | ROADMAP "PyQt6 spike (before D6)" | planned | 20 |
 | P13 | Remove code used only by tests | folded in | ROADMAP "Folded into other work"; PLAN task 10; `docs/plans/task-10-docs-v060.md` (all five still unused after component 11, so all removed; `_Candidate.source` went too) | done (`8acfb1f`) | 18 |
 | I1 | Analysis worker thread | folded in | ROADMAP D4 (first component); `d4-dynamic-sound-mode.md` | planned | 14 |
-| I2 | Cue abstraction | adopted | ROADMAP D3 prep 1; PLAN task 12; `docs/design/cue-abstraction.md` (updated for D2.5's Q21; Q29, Q30 assumptions, Q31 decided); `docs/plans/task-12-cues.md` | planned | 11 |
+| I2 | Cue abstraction | adopted | ROADMAP D3 prep 1; PLAN task 12; `docs/design/cue-abstraction.md` (updated for D2.5's Q21; Q29, Q30 assumptions, Q31 decided); `docs/plans/task-12-cues.md` | done (commit pending review) | 11 |
 | I3 | Non-GUI app object | adopted | ROADMAP D3 prep 2; PLAN task 13; `docs/design/app-object.md` | planned | 12 |
 | I4 | Pull-model frame clock | adopted | ROADMAP D3 prep 3; PLAN task 14; `docs/design/frame-clock.md` | planned | 13 |
 | I5 | Split `_PatternCell` out of the tester | adopted | ROADMAP D2 remainder: component 11, part 1; PLAN task 8; `docs/design/d2-patterns-tab.md`; `docs/plans/task-8-pattern-cell.md` (also splits out `RawPatternPicker` for the Patterns tab) | done (`39dfa7f`) | 9 |

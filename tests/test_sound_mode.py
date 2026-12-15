@@ -1,30 +1,24 @@
 import pytest
 
 from pylzr.analysis import SoundMode
+from pylzr.core.cues import ModeCue
 
 DEFAULT_CUTOFFS = (100, 300, 500)
 
 # One average value safely inside each mode for the default cutoffs
 AVG_FOR_MODE = {0: 50, 1: 200, 2: 400, 3: 600}
 
-# (low_mode, high_mode) -> MIDI note with dual mode OFF. (0, 0) is "SPACE".
-BASE_NOTES = {
-    (0, 0): 106, (0, 1): 60, (0, 2): 61, (0, 3): 62,
-    (1, 0): 63,  (1, 1): 64, (1, 2): 65, (1, 3): 66,
-    (2, 0): 67,  (2, 1): 68, (2, 2): 69, (2, 3): 70,
-    (3, 0): 71,  (3, 1): 72, (3, 2): 73, (3, 3): 74,
-}
-DUAL_MODE_OFFSET = 15
+# Every (low_mode, high_mode); (0, 0) is the quiet cue. Their MIDI notes are tested in test_midi_output.py.
+MODE_PAIRS = [(low, high) for low in range(4) for high in range(4)]
+QUIET = ModeCue(0, 0)
 
 
 class RecordingOutput:
     def __init__(self):
-        self.notes = []
-        self.skips = []      # skip_if_last per note
+        self.cues = []
 
-    def press_note(self, note, *, skip_if_last=False):
-        self.notes.append(note)
-        self.skips.append(skip_if_last)
+    def send(self, cue):
+        self.cues.append(cue)
 
 
 def make_sound_mode(output, low=DEFAULT_CUTOFFS, high=DEFAULT_CUTOFFS, dm_toggle_rate=120):
@@ -44,9 +38,9 @@ def test_threshold_boundaries(value, mode):
     assert (sm.low_mode, sm.high_mode) == (mode, mode)
 
 
-@pytest.mark.parametrize('modes', sorted(BASE_NOTES))
+@pytest.mark.parametrize('modes', MODE_PAIRS)
 @pytest.mark.parametrize('dual_mode_on', [False, True])
-def test_note_for_every_mode_pair(modes, dual_mode_on):
+def test_cue_for_every_mode_pair(modes, dual_mode_on):
     out = RecordingOutput()
     sm = make_sound_mode(out)
     if not dual_mode_on:
@@ -54,19 +48,17 @@ def test_note_for_every_mode_pair(modes, dual_mode_on):
     low_mode, high_mode = modes
     sm.check_mode(AVG_FOR_MODE[low_mode], AVG_FOR_MODE[high_mode])
 
-    expected = BASE_NOTES[modes]
-    if dual_mode_on and modes != (0, 0):      # SPACE is never shifted
-        expected += DUAL_MODE_OFFSET
-    assert out.notes == [expected]
-    assert sm.dm_mode_label == (2 if expected != BASE_NOTES[modes] else 1)
+    dual = dual_mode_on and modes != (0, 0)      # the quiet cue is never dual
+    assert out.cues == [ModeCue(low_mode, high_mode, dual)]
+    assert sm.dm_mode_label == (2 if dual else 1)
 
 
-def test_note_sent_only_when_mode_pair_changes():
+def test_cue_sent_only_when_mode_pair_changes():
     out = RecordingOutput()
     sm = make_sound_mode(out)
     for low, high in [(50, 50), (60, 70), (200, 50), (210, 40), (50, 50)]:
         sm.check_mode(low, high)
-    assert out.notes == [106, 63 + DUAL_MODE_OFFSET, 106]
+    assert out.cues == [QUIET, ModeCue(1, 0, True), QUIET]
 
 
 def test_sound_mode_switch_starts_off():
@@ -109,44 +101,53 @@ def test_reset_makes_next_check_send_even_if_unchanged():
     sm.check_mode(50, 50)
     sm.reset()
     sm.check_mode(50, 50)
-    assert out.notes == [106, 106]
+    assert out.cues == [QUIET, QUIET]
 
 
 # ── Quiet cue for an audio stall (design Q15) and SPACE repeats (Q21) ──
 
-def test_go_quiet_sends_space_once():
+def test_go_quiet_sends_the_quiet_cue_once():
     out = RecordingOutput()
     sm = make_sound_mode(out)
     sm.check_mode(AVG_FOR_MODE[2], AVG_FOR_MODE[0])
-    assert out.notes == [BASE_NOTES[(2, 0)] + DUAL_MODE_OFFSET]      # 82
+    assert out.cues == [ModeCue(2, 0, True)]
     assert sm.go_quiet() is True
-    assert out.notes[-1] == 106                                       # no dual-mode offset
+    assert out.cues[-1] == QUIET                                      # not dual
     assert (sm.low_mode, sm.high_mode) == (0, 0) and sm.dm_mode_label == 1
     assert sm.go_quiet() is False
-    assert out.notes == [82, 106]
+    assert out.cues == [ModeCue(2, 0, True), QUIET]
 
 
 def test_go_quiet_after_reset_sends():
     out = RecordingOutput()
     sm = make_sound_mode(out)
     sm.reset()
-    assert sm.go_quiet() is True and out.notes == [106]
+    assert sm.go_quiet() is True and out.cues == [QUIET]
 
     out = RecordingOutput()
     sm = make_sound_mode(out, low=(0, 300, 500))
     sm.check_mode(0, 0)
     assert (sm.low_mode, sm.high_mode) == (1, 0)                      # why go_quiet() exists
-    assert sm.go_quiet() is True and out.notes[-1] == 106
+    assert sm.go_quiet() is True and out.cues[-1] == QUIET
 
 
-def test_only_the_space_cue_asks_the_port_not_to_repeat_it():
+def test_the_quiet_cue_is_never_dual():
+    """Not repeating SPACE is the MIDI output's rule (test_midi_output.py); it
+    keys on the quiet cue, which sound mode always sends as ModeCue(0, 0)."""
     out = RecordingOutput()
     sm = make_sound_mode(out)
     for dm_on in (True, False):
         sm.dm_on = dm_on
-        for (lm, hm) in BASE_NOTES:
+        for (lm, hm) in MODE_PAIRS:
             sm.reset()
             sm.check_mode(AVG_FOR_MODE[lm], AVG_FOR_MODE[hm])
-    assert len(out.notes) == 32
-    assert all(skip == (note == 106) for note, skip in zip(out.notes, out.skips, strict=True))
-    assert out.skips.count(True) == 2
+    assert len(out.cues) == 32
+    assert [cue for cue in out.cues if cue.quiet] == [QUIET, QUIET]
+
+
+def test_mode_log_line_has_no_note(caplog):
+    sm = make_sound_mode(RecordingOutput())
+    with caplog.at_level('INFO', logger='pylzr'):
+        sm.check_mode(AVG_FOR_MODE[2], AVG_FOR_MODE[0])
+    assert [r.getMessage() for r in caplog.records if r.name == 'pylzr.soundmode'] == [
+        'SoundMode: LOW=2 HIGH=0 | DualMode=2']

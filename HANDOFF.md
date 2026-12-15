@@ -3,9 +3,44 @@
 ## Current state
 
 Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
-(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. Suite: 1535 tests.
+(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`.
 
-**D3 prep is planned, not started.** These docs are new or changed, and not committed yet:
+**Task 12 (cues instead of MIDI note numbers, I2) is built, not committed.** Plan: `docs/plans/task-12-cues.md`.
+Suite: 1596 passed (1535 + 61, as planned).
+
+What changed (Task 12), as in the plan's §2:
+- New `core/cues.py`: `ModeCue(low, high, dual)`, `KeyCue(index, name)`, `Cue`. They are frozen and hashable. Modes
+  outside 0–3 are refused, and so is a dual quiet cue.
+- `core/protocols.py`: `CueOutput.send(cue)` replaces `NoteOutput`. `OutputSwitch.send` replaces `press_note`.
+- `midi/midi_output.py`:
+  - `MODE_NOTES`, `note_for(cue)`, `BLACKOUT_NOTE` (moved from `key_map`);
+  - `MIDIOutput.send(cue)`, which carries ASSUMPTION(Q21): only the quiet cue asks not to be repeated;
+  - `press_note` kept as the note-level method.
+- `midi/key_map.py`: `key_cue(qt_key)`. The keyboard sends `KeyCue`s and logs `Key: q`.
+- `analysis/sound_mode.py`: `MODE_MAP` gone. It sends `ModeCue`s and logs `SoundMode: LOW=2 HIGH=0 | DualMode=2`
+  (Q31).
+- `dmx/dmx_output.py`: `send(cue)` and `set_cue_handler()`. The handler is called only while sending; with none,
+  the cue is logged at DEBUG.
+- `engine.py`: types.
+- Tests:
+  - new `test_cues.py` (15);
+  - new sections in `test_midi_output.py` (38), `test_dmx_output.py` (+4), `test_key_map.py` (+2),
+    `test_sound_mode.py` (+1), `test_architecture.py` (+1);
+  - the test doubles in `test_sound_mode.py`, `test_key_map.py`, `test_output_switch.py` and `test_engine.py`
+    record cues (`test_engine`'s `notes` is now `note_for` of each cue).
+
+Results (Task 12):
+- `pytest -q`: 1596 passed, three runs in a row (14.93 s, 14.83 s, 15.09 s). `ruff check .`: clean.
+  `tests/golden/` unchanged; the golden pipeline test passes unchanged.
+- `git grep` finds `press_note` only in `midi_output.py` and `test_midi_output.py`, and no `NoteOutput`, `MODE_MAP`,
+  `_KEY_TO_NOTE` or `_FIRST_NOTE` in `src/` or `tests/`.
+- Regression table (plan §7.5, `scratchpad/regress12.py`): all 10 rows caught. Every file was restored byte for byte
+  (`git diff --stat` identical before and after).
+- One deviation from the plan's order: `key_cue()` came in step 2, not step 4, since the `BLACKOUT_NOTE` test needs
+  it. Nothing else differed.
+- Manual check (plan §7.6, optional) **not run**: MIDI mode with SoundSwitch.
+
+The planning step (now committed as `54c6321`):
 - `PLAN.md`, rewritten: Tasks 12–14, the three D3 prep refactors (I2, I3, I4). The old plan is in
   `git show f5f4232:PLAN.md`.
 - `docs/plans/task-12-cues.md`: the in-depth plan for Task 12 (cues instead of MIDI note numbers). Tasks 13 and 14
@@ -249,8 +284,8 @@ Results (Task 3):
 
 ## Next task
 
-Review the D3 prep plan (`PLAN.md`) and the Task 12 plan (`docs/plans/task-12-cues.md`), and commit them. Then build
-Task 12 in the plan's order (section 5), and stop for review. Still open from Task 10: decide Q28 (item 30 below).
+Review Task 12 (built, not committed). Decide Q29 and Q30 (`docs/design/cue-abstraction.md`), or keep them as built.
+Then plan Task 13 (the app object) in depth. Still open from Task 10: decide Q28 (item 30 below).
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
 marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).

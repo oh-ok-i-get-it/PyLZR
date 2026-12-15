@@ -77,6 +77,8 @@ only stores or forwards the cue; the actual DMX change happens on the next tick 
 | MIDI port closed | `send()` is a no-op, as `press_note()` is (after `note_for`, so a bad cue still raises) |
 
 ## Migration (each step leaves the app working; golden MIDI test unchanged throughout)
+All five steps built in PLAN Task 12 (15 Dec 2026), as below. `key_cue()` came in step 2 rather than 3, since the
+`BLACKOUT_NOTE` test needs it.
 1. Add `core/cues.py` and `note_for()` in `midi_output.py`; unit-test `note_for` against every `MODE_MAP` entry and the
    48 keys (table-driven from the current `sound_mode.py:26-31` and `key_map.py:15-32`).
 2. `MIDIOutput.send(cue)` calling the existing `press_note(note_for(cue))`; `DMXOutput.send(cue)` logging;

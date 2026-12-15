@@ -25,7 +25,7 @@ D2 and D2.5 were finished (v0.6.0).
 ## Next
 
 ### D3 prep: three refactors with no behaviour change
-1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`; PLAN Task 12. Sound mode and the
+1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`; PLAN Task 12 (done). Sound mode and the
    keyboard emit a `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
 2. **A non-GUI app object** — `docs/design/app-object.md`; PLAN Task 13. Owns the subsystems and their wiring;
    `MainWindow` becomes a view. Enables headless use and scene tests without a window. Audit I10 (build

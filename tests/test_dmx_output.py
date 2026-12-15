@@ -11,6 +11,7 @@ from fakes import udp as fake_udp
 from fakes.udp import FakeSocket
 from helpers import artpollreply, dmx_packets as packets, wait_until
 from pylzr.core import DMX_REFRESH_HZ
+from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.dmx import DMXOutput, PortAddress, dmx_output, parse_artpollreply
 from pylzr.dmx.dmx_output import ANSWER_TICKS, BLACKOUT_REPEATS, PING_TICKS, status_for
 
@@ -92,7 +93,7 @@ def test_stop_sends_the_blackout_three_times_then_nothing(out, statuses):
 def test_stopped_output_never_sends(out):
     out.set_test_values(1, [255])
     out.clear_test_values()
-    out.press_note(60)
+    out.send(KeyCue(0, '1'))
     assert fake_udp.sent == []
 
 
@@ -123,11 +124,56 @@ def test_test_values_go_out_over_the_show_and_clear(out):
     assert [f[:3] for f in frames()] == [bytes([10, 10, 10]), bytes([10, 99, 10]), bytes([10, 10, 10])]
 
 
-def test_press_note_is_accepted_and_changes_nothing(out):
+def test_a_cue_without_a_handler_changes_nothing(out, caplog):
     out.start()
-    out.press_note(64)
+    with caplog.at_level('DEBUG', logger='pylzr'):
+        out.send(ModeCue(2, 0, True))
     out._tick()
     assert frames()[-1] == bytes(512)
+    assert any('no scene player yet' in r.getMessage() for r in caplog.records)
+
+
+def test_the_cue_handler_gets_each_cue_while_sending(out):
+    got = []
+    out.set_cue_handler(got.append)
+    out.start()
+    out.send(ModeCue(2, 0, True))
+    out.send(KeyCue(13, 'q'))
+    assert got == [ModeCue(2, 0, True), KeyCue(13)]
+
+
+def test_the_cue_handler_is_not_called_while_stopped(out):
+    got = []
+    out.set_cue_handler(got.append)
+    out.send(ModeCue(1, 0))                      # never started
+    out.start()
+    out.stop()
+    out.send(ModeCue(1, 0))                      # stopped again
+    assert got == []
+
+
+def test_removing_the_cue_handler(out, caplog):
+    got = []
+    out.set_cue_handler(got.append)
+    out.start()
+    out.set_cue_handler(None)
+    with caplog.at_level('DEBUG', logger='pylzr'):
+        out.send(ModeCue(1, 0))
+    assert got == []
+    assert any('no scene player yet' in r.getMessage() for r in caplog.records)
+
+
+def test_a_raising_cue_handler_raises_to_the_caller(out):
+    """In the app the exception hook takes it from there (emergency stop)."""
+    def broken(cue):
+        raise RuntimeError('scene bug')
+
+    out.set_cue_handler(broken)
+    out.start()
+    with pytest.raises(RuntimeError, match='scene bug'):
+        out.send(ModeCue(1, 0))
+    out._tick()
+    assert frames()[-1] == bytes(512)            # frames carry on unaffected
 
 
 # ── Changing node / universe ─────────────────────────────────────────────
