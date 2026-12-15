@@ -131,6 +131,7 @@ def test_everything_else_on_the_port_is_ignored(discovery):
 def test_ping_replies_are_passed_on_without_a_search(discovery):
     replies = capture(discovery.reply_received)
     found = capture(discovery.search_finished)
+    discovery.set_watching(True)
     discovery.ping('10.201.6.100')
     fake_udp.arrive(artpollreply(), '10.201.6.100')
     wait_until(lambda: replies)                      # read by the 50 ms timer
@@ -145,6 +146,40 @@ def test_search_ends_by_itself(discovery):
     fake_udp.arrive(artpollreply(), '10.201.6.100')
     wait_until(lambda: found)
     assert [r.ip for r in found[0]] == ['10.201.6.100']
+
+
+# ── Reading only when wanted (audit P11) ─────────────────────────────────
+
+def test_the_drain_runs_only_while_searching(discovery):
+    discovery.ping('10.201.6.100')                   # the socket is open, but nobody wants the answers
+    assert not discovery._drain_timer.isActive()
+    discovery.search()
+    assert discovery._drain_timer.isActive()
+    discovery._finish_search()
+    assert not discovery._drain_timer.isActive()
+
+
+def test_watching_keeps_the_drain_running_after_a_search(discovery):
+    discovery.set_watching(True)
+    assert not discovery._drain_timer.isActive()     # no socket yet: nothing to read
+    discovery.search()
+    discovery._finish_search()
+    assert discovery._drain_timer.isActive()
+    replies = capture(discovery.reply_received)
+    fake_udp.arrive(artpollreply(), '10.201.6.100')
+    wait_until(lambda: replies)
+
+
+def test_stopping_watching_stops_the_drain_unless_a_search_runs(discovery):
+    discovery.set_watching(True)
+    discovery.search()
+    discovery.set_watching(False)
+    assert discovery._drain_timer.isActive()         # the search still wants its replies
+    discovery._finish_search()
+    assert not discovery._drain_timer.isActive()
+    discovery.set_watching(True)
+    discovery.set_watching(False)
+    assert not discovery._drain_timer.isActive()
 
 
 # ── One search at a time ─────────────────────────────────────────────────

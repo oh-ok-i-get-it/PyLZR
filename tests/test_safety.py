@@ -20,6 +20,7 @@ from PyQt5.QtCore import QObject, Qt, pyqtSignal
 from PyQt5.QtWidgets import QApplication
 
 import pylzr.__main__
+import pylzr.app
 import pylzr.gui
 import pylzr.gui.style
 from fakes import udp as fake_udp
@@ -297,15 +298,15 @@ def test_exception_in_a_gui_slot_blacks_out_and_the_app_keeps_running(safety, ma
     h = make_window(safety=safety)
     w = h.window
     set_mode(w, 'DMX')
-    w.dmx_out.universe.set(1, 255)
+    w.app.dmx_out.universe.set(1, 255)
     n = len(dmx_packets())
     raise_in_a_slot()
     assert frames()[n:] == DARK                          # before any event processing
     qapp.processEvents()
-    assert not w.dmx_out.active
+    assert not w.app.dmx_out.active
     assert frames()[-3:] == DARK
     assert w.settings_panel._dmx_val.text() == 'Off'
-    assert w.output.active == 'DMX' and w.settings_panel._mode_combo.currentData() == 'DMX'   # Q1
+    assert w.app.output.active == 'DMX' and w.settings_panel._mode_combo.currentData() == 'DMX'   # Q1
     assert len(unhandled(caplog)) == 1
     assert w.log_panel._text.toPlainText().count('RuntimeError: boom') == 1
     h.key(Qt.Key_Q)
@@ -315,13 +316,13 @@ def test_exception_in_a_gui_slot_blacks_out_and_the_app_keeps_running(safety, ma
 def test_switching_control_mode_after_the_stop_resumes_dmx(safety, make_window, qapp):
     w = make_window(safety=safety).window
     set_mode(w, 'DMX')
-    w.dmx_out.universe.set(1, 255)
+    w.app.dmx_out.universe.set(1, 255)
     raise_in_a_slot()
     qapp.processEvents()
-    assert not w.dmx_out.active
+    assert not w.app.dmx_out.active
     set_mode(w, 'MIDI')
     set_mode(w, 'DMX')
-    assert w.dmx_out.active
+    assert w.app.dmx_out.active
     assert frames()[-1][0] == 255
 
 
@@ -330,7 +331,7 @@ def test_settings_keep_saving_after_an_unhandled_exception(safety, make_window, 
     w = make_window(safety=safety).window
     raise_in_a_slot()
     w.settings_panel.set_gain(2.5)
-    wait_until(lambda: Path(w.store.path).exists() and 'gain=2.5' in Path(w.store.path).read_text(),
+    wait_until(lambda: Path(w.app.store.path).exists() and 'gain=2.5' in Path(w.app.store.path).read_text(),
                timeout=1.0)
 
 
@@ -351,7 +352,7 @@ def _raise_once_in_fft(monkeypatch):
 
 
 def _deliver_one_chunk(w):
-    fake_pyaudio.deliver(tone_chunks(1, (440, 8000))[0].tobytes(), stream=w.engine.audio._stream)
+    fake_pyaudio.deliver(tone_chunks(1, (440, 8000))[0].tobytes(), stream=w.app.engine.audio._stream)
 
 
 def test_exception_in_the_fft_thread_blacks_out_and_analysis_continues(safety, make_window, monkeypatch, caplog):
@@ -360,7 +361,7 @@ def test_exception_in_the_fft_thread_blacks_out_and_analysis_continues(safety, m
     w = h.window
     set_mode(w, 'DMX')
     _deliver_one_chunk(w)
-    wait_until(lambda: not w.dmx_out.active)
+    wait_until(lambda: not w.app.dmx_out.active)
     assert frames()[-3:] == DARK
     records = unhandled(caplog)
     assert len(records) == 1 and records[0].threadName != 'MainThread'
@@ -371,7 +372,7 @@ def test_no_show_frame_follows_the_blackout_when_the_fft_thread_raises(safety, m
     _raise_once_in_fft(monkeypatch)
     h = make_window(safety=safety)
     w = h.window
-    w.dmx_out.universe.set(1, 255)                       # every frame before the stop is lit
+    w.app.dmx_out.universe.set(1, 255)                       # every frame before the stop is lit
     set_mode(w, 'DMX')
     real_sendto = FakeSocket.sendto
     panic_sends = {'started': 0, 'finished': 0}
@@ -387,7 +388,7 @@ def test_no_show_frame_follows_the_blackout_when_the_fft_thread_raises(safety, m
             if off_main:
                 panic_sends['finished'] += 1
 
-    real_send = w.dmx_out._send
+    real_send = w.app.dmx_out._send
     ticks_during_panic = 0
 
     def counting_send(data):                             # the GUI thread's sends (its timer ticks)
@@ -397,9 +398,9 @@ def test_no_show_frame_follows_the_blackout_when_the_fft_thread_raises(safety, m
         real_send(data)
 
     monkeypatch.setattr(FakeSocket, 'sendto', slow_off_main)
-    monkeypatch.setattr(w.dmx_out, '_send', counting_send)
+    monkeypatch.setattr(w.app.dmx_out, '_send', counting_send)
     _deliver_one_chunk(w)
-    wait_until(lambda: not w.dmx_out.active)
+    wait_until(lambda: not w.app.dmx_out.active)
     assert ticks_during_panic > 0                        # the race was exercised: a tick ran while panic() was sending
     sent = frames()
     first_dark = next(i for i, f in enumerate(sent) if f == bytes(512))
@@ -420,27 +421,27 @@ def test_midi_mode_stop_sends_all_notes_off_then_space_and_keeps_running(safety,
 def test_later_stops_send_all_notes_off_only(make_window):
     w = make_window().window
     for _ in range(3):
-        w.safety.trigger('t')
+        w.app.safety.trigger('t')
     assert note_messages() == [ALL_OFF, SPACE_ON, SPACE_OFF, ALL_OFF, ALL_OFF]        # Q10
 
 
 def test_switching_control_mode_to_midi_rearms_space(make_window):
     w = make_window().window
-    w.safety.trigger('t')
+    w.app.safety.trigger('t')
     set_mode(w, 'DMX')
     set_mode(w, 'MIDI')
-    w.safety.trigger('t')
+    w.app.safety.trigger('t')
     assert note_ons() == [[106, 112], [106, 112]]
 
 
 def test_space_stays_armed_until_it_reaches_the_port(make_window):
     fake_rtmidi.reset('win')                             # no PyLZR port: MIDI is not connected
     w = make_window().window
-    w.safety.trigger('t')
+    w.app.safety.trigger('t')
     assert fake_rtmidi.sent == [] and fake_udp.sent == []
     fake_rtmidi.ports.append('PyLZR-MIDI 1')
-    w.midi_out.open('PyLZR-MIDI 1')
-    w.safety.trigger('t')
+    w.app.midi_out.open('PyLZR-MIDI 1')
+    w.app.safety.trigger('t')
     assert note_messages() == [ALL_OFF, SPACE_ON, SPACE_OFF]
 
 
@@ -448,10 +449,10 @@ def test_two_stops_at_once_send_space_once(make_window):
     """Deterministic: a second stop starts on another thread while the first
     is between reading the SPACE arm and clearing it. With the arm's lock the
     second waits for the first's test-and-clear; without it both see it armed."""
-    w = make_window().window
-    second = threading.Thread(target=w.safety.trigger, args=('second',))
+    app = make_window().window.app
+    second = threading.Thread(target=app.safety.trigger, args=('second',))
 
-    class ArmReadPauses(type(w)):
+    class ArmReadPauses(type(app)):
         @property
         def _space_armed(self):
             armed = self.__dict__['_space_armed']
@@ -464,8 +465,8 @@ def test_two_stops_at_once_send_space_once(make_window):
         def _space_armed(self, value):
             self.__dict__['_space_armed'] = value
 
-    w.__class__ = ArmReadPauses
-    w.safety.trigger('first')
+    app.__class__ = ArmReadPauses
+    app.safety.trigger('first')
     second.join()
     msgs = note_messages()
     assert msgs.count(SPACE_ON) == 1 and msgs.count(ALL_OFF) == 2
@@ -475,15 +476,15 @@ def test_a_stop_during_the_switch_to_midi_sends_space(make_window, monkeypatch):
     """A stop landing just after output.select('MIDI') (e.g. from the FFT
     thread) finds SPACE already re-armed: the re-arm comes before the switch."""
     w = make_window().window
-    w.safety.trigger('t')                                # uses up SPACE
+    w.app.safety.trigger('t')                                # uses up SPACE
     set_mode(w, 'DMX')
-    real_select = w.output.select
+    real_select = w.app.output.select
 
     def select_then_stop(mode):
         real_select(mode)
-        w.safety.trigger('during the switch')
+        w.app.safety.trigger('during the switch')
 
-    monkeypatch.setattr(w.output, 'select', select_then_stop)
+    monkeypatch.setattr(w.app.output, 'select', select_then_stop)
     set_mode(w, 'MIDI')
     assert note_ons() == [[106, 112], [106, 112]]
 
@@ -492,21 +493,21 @@ def test_opening_a_midi_port_rearms_space(make_window):
     """Q12: SoundSwitch on a newly opened port hasn't had SPACE yet."""
     fake_rtmidi.ports.append('PyLZR-MIDI 1')
     w = make_window().window
-    w.safety.trigger('t')                                # SPACE to the virtual port
+    w.app.safety.trigger('t')                                # SPACE to the virtual port
     w.settings_panel.midi_port_changed.emit('PyLZR-MIDI 1')
-    assert w.midi_out.port_label == 'PyLZR-MIDI 1'
-    w.safety.trigger('t')
-    w.safety.trigger('t')
+    assert w.app.midi_out.port_label == 'PyLZR-MIDI 1'
+    w.app.safety.trigger('t')
+    w.app.safety.trigger('t')
     assert note_ons() == [[106, 112], [106, 112]]        # once per port: the third stop sends all-notes-off only
 
 
 def test_dmx_mode_stop_sends_no_midi_and_keeps_space_armed(make_window):
     w = make_window().window
     set_mode(w, 'DMX')
-    w.safety.trigger('t')
+    w.app.safety.trigger('t')
     assert note_messages() == []
-    w.output.select('MIDI')                              # directly: nothing re-arms
-    w.safety.trigger('t')
+    w.app.output.select('MIDI')                              # directly: nothing re-arms
+    w.app.safety.trigger('t')
     assert note_messages() == [ALL_OFF, SPACE_ON, SPACE_OFF]    # the DMX-mode stop didn't use up the arm
 
 
@@ -514,13 +515,13 @@ def test_trigger_twice_sends_the_blackout_once_per_call(make_window, qapp):
     w = make_window().window
     set_mode(w, 'DMX')
     n = len(dmx_packets())
-    w.safety.trigger('t')
+    w.app.safety.trigger('t')
     assert len(dmx_packets()) == n + 3
-    w.safety.trigger('t')
+    w.app.safety.trigger('t')
     assert len(dmx_packets()) == n + 6                   # no events processed in between
     qapp.processEvents()
-    assert len(dmx_packets()) == n + 9 and not w.dmx_out.active
-    w.safety.trigger('t')
+    assert len(dmx_packets()) == n + 9 and not w.app.dmx_out.active
+    w.app.safety.trigger('t')
     assert len(dmx_packets()) == n + 9                   # DMX is off now
 
 
@@ -529,7 +530,7 @@ def test_closing_the_window_unregisters_its_stops(make_window):
     w = h.window
     h.close()
     udp_count, midi_count = len(fake_udp.sent), len(fake_rtmidi.sent)
-    w.safety.trigger('x')
+    w.app.safety.trigger('x')
     assert (len(fake_udp.sent), len(fake_rtmidi.sent)) == (udp_count, midi_count)
 
 
@@ -539,10 +540,10 @@ def test_ctrl_c_in_a_slot_closes_the_window_like_the_close_button(hooks, make_wi
     w = make_window(safety=stop).window
     w.show()
     set_mode(w, 'DMX')
-    w.dmx_out.universe.set(1, 255)
+    w.app.dmx_out.universe.set(1, 255)
     raise_in_a_slot(KeyboardInterrupt())
     wait_until(lambda: not w.isVisible())
-    assert w.engine._is_shut_down
+    assert w.app.engine._is_shut_down
     assert fake_udp.sockets[0].closed == 1
     assert frames()[-3:] == DARK
     assert stop._stops == {}                             # closeEvent ran
@@ -557,8 +558,8 @@ def test_ctrl_c_quit_writes_pending_settings(hooks, make_window, qapp, monkeypat
     w.settings_panel.set_gain(2.5)
     raise_in_a_slot(KeyboardInterrupt())
     wait_until(lambda: not w.isVisible())
-    assert 'gain=2.5' in Path(w.store.path).read_text()
-    assert not w.store.pending
+    assert 'gain=2.5' in Path(w.app.store.path).read_text()
+    assert not w.app.store.pending
 
 
 # ── At exit, and in main() ───────────────────────────────────────────────
@@ -602,20 +603,28 @@ def test_atexit_blacks_out(delete_qt_object):
 def test_main_installs_the_hook_and_atexit_before_any_qt_object(monkeypatch, qapp, caplog):
     events, captured = [], {}
 
-    class StubApp:
+    class StubQApplication:
         def __init__(self, argv):
-            events.append('app')
+            events.append('qapp')
 
         def exec_(self):
             return 0
 
-    class StubWindow:
+    class StubApp:
         def __init__(self, safety=None):
+            events.append('App')
+            captured['app_safety'] = safety
+
+        def start(self):
+            events.append('start')
+
+    class StubWindow:
+        def __init__(self, app):
             events.append('window')
-            captured['window_safety'] = safety
+            captured['window_app'] = app
 
         def show(self):
-            pass
+            events.append('show')
 
     def install(stop, on_handled=None, on_interrupt=None):
         events.append('hook')
@@ -627,15 +636,17 @@ def test_main_installs_the_hook_and_atexit_before_any_qt_object(monkeypatch, qap
 
     monkeypatch.setattr(pylzr.__main__, 'configure_console_logging', lambda: events.append('console'))
     monkeypatch.setattr(pylzr.__main__, 'install_excepthook', install)
-    monkeypatch.setattr(pylzr.__main__, 'QApplication', StubApp)
+    monkeypatch.setattr(pylzr.__main__, 'QApplication', StubQApplication)
     monkeypatch.setattr(atexit, 'register', register)
     monkeypatch.setattr(pylzr.gui.style, 'apply', lambda app: None)
+    monkeypatch.setattr(pylzr.app, 'App', StubApp)
     monkeypatch.setattr(pylzr.gui, 'MainWindow', StubWindow)
     with pytest.raises(SystemExit):
         pylzr.__main__.main()
-    assert events == ['console', 'hook', 'atexit', 'app', 'window']
+    assert events == ['console', 'hook', 'atexit', 'qapp', 'App', 'window', 'start', 'show']
     stop = captured['hook_stop']
-    assert isinstance(stop, EmergencyStop) and captured['window_safety'] is stop
+    assert isinstance(stop, EmergencyStop) and captured['app_safety'] is stop
+    assert isinstance(captured['window_app'], StubApp)
     fn, args = captured['atexit']
     assert fn == stop.trigger and args == ('exit',)
     assert captured['on_interrupt'] is pylzr.__main__._quit_as_if_closed
@@ -667,18 +678,18 @@ def stalling(make_window):
     """MIDI mode on the mac virtual port, sound mode on, the engine on a fake clock."""
     h = make_window()
     h.key(Qt.Key_Shift)
-    h.clock = watch_with(h.window.engine, FakeClock())
+    h.clock = watch_with(h.window.app.engine, FakeClock())
     return h
 
 
 def lit_window(h):
     h.feed(tone_chunks(20, (80, 400)))
-    h.window.engine._check_audio()                       # audio is back, if it had stalled
+    h.window.app.engine._check_audio()                       # audio is back, if it had stalled
 
 
 def quiet_window(h):
     h.feed(tone_chunks(20, (440, 1)))
-    h.window.engine._check_audio()
+    h.window.app.engine._check_audio()
 
 
 def ons() -> list[int]:
@@ -694,22 +705,22 @@ def added_by(action) -> list[list[int]]:
 def test_a_stall_then_an_emergency_stop_send_space_once(stalling):
     h, w = stalling, stalling.window
     lit_window(h)
-    stall(w.engine, h.clock)
+    stall(w.app.engine, h.clock)
     assert ons() == [LIT, 106]
-    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF]
-    assert w._space_armed                                # the arm is used up only by a SPACE that went out (Q11)
-    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF]
+    assert added_by(lambda: w.app.safety.trigger('t')) == [ALL_OFF]
+    assert w.app._space_armed                                # the arm is used up only by a SPACE that went out (Q11)
+    assert added_by(lambda: w.app.safety.trigger('t')) == [ALL_OFF]
     lit_window(h)
-    assert not w.engine.audio_stalled
-    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF, SPACE_ON, SPACE_OFF]
+    assert not w.app.engine.audio_stalled
+    assert added_by(lambda: w.app.safety.trigger('t')) == [ALL_OFF, SPACE_ON, SPACE_OFF]
     assert ons() == [LIT, 106, LIT, 106]
 
 
 def test_an_emergency_stop_then_a_stall_send_space_once(stalling):
     h, w = stalling, stalling.window
     lit_window(h)
-    assert added_by(lambda: w.safety.trigger('t')) == [ALL_OFF, SPACE_ON, SPACE_OFF]
-    stall(w.engine, h.clock)
+    assert added_by(lambda: w.app.safety.trigger('t')) == [ALL_OFF, SPACE_ON, SPACE_OFF]
+    stall(w.app.engine, h.clock)
     assert ons() == [LIT, 106]                           # the port skipped the stall's SPACE
     assert w.controls._low_mode_display.text() == 'LOW\n0'
     assert w.controls._high_mode_display.text() == 'HIGH\n0'
@@ -719,10 +730,10 @@ def test_two_stalls_with_quiet_audio_between_send_space_once(stalling, caplog):
     h, w = stalling, stalling.window
     with caplog.at_level('WARNING', logger='pylzr'):
         lit_window(h)
-        stall(w.engine, h.clock)
+        stall(w.app.engine, h.clock)
         quiet_window(h)
-        assert not w.engine.audio_stalled
-        stall(w.engine, h.clock)
+        assert not w.app.engine.audio_stalled
+        stall(w.app.engine, h.clock)
     assert ons() == [LIT, 106]
     assert sum('no sound from' in r.getMessage() for r in caplog.records) == 2
 
@@ -730,17 +741,17 @@ def test_two_stalls_with_quiet_audio_between_send_space_once(stalling, caplog):
 def test_two_stalls_with_a_lit_cue_between_send_space_after_each(stalling):
     h, w = stalling, stalling.window
     lit_window(h)
-    stall(w.engine, h.clock)
+    stall(w.app.engine, h.clock)
     lit_window(h)
-    stall(w.engine, h.clock)
+    stall(w.app.engine, h.clock)
     assert ons() == [LIT, 106, LIT, 106]                 # never twice in a row; the second stall still goes quiet
 
 
 def test_sound_mode_toggled_during_a_stall_sends_space_once(stalling):
     h, w = stalling, stalling.window
     lit_window(h)
-    stall(w.engine, h.clock)
+    stall(w.app.engine, h.clock)
     for _ in range(4):                                   # off, on, off, on
         h.key(Qt.Key_Shift)
-    assert w.engine.sound_mode.enabled
+    assert w.app.engine.sound_mode.enabled
     assert ons() == [LIT, 106]

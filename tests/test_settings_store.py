@@ -237,17 +237,40 @@ def test_settings_restored_after_restart(make_window):
     w = make_window().window
     assert w.controls.cutoffs('low') == [400, 600, 800]
     assert w.controls.cutoffs('high') == [50, 150, 250]
-    assert w.engine.analyzer.count_rate == 30
-    assert w.engine.gain == 2.0
+    assert w.app.engine.analyzer.count_rate == 30
+    assert w.app.engine.gain == 2.0
     assert w.settings_panel._window_combo.currentData() == 'hamming'
     assert w.spectrum_widget._smoothing == 0.5
     assert w.settings_panel._log_combo.currentData() == 'debug'
-    assert w.engine.audio.device_name == 'Fake Line In'
-    assert w.midi_out.port_label == 'IAC Driver Bus 1'
-    assert not w.engine.sound_mode.enabled              # … but always starts OFF
+    assert w.app.engine.audio.device_name == 'Fake Line In'
+    assert w.app.midi_out.port_label == 'IAC Driver Bus 1'
+    assert not w.app.engine.sound_mode.enabled              # … but always starts OFF
     # restored cutoffs reached the analysis, not just the sliders
-    w.engine.sound_mode.set_mode(500, 0)
-    assert w.engine.sound_mode.low_mode == 1
+    w.app.engine.sound_mode.set_mode(500, 0)
+    assert w.app.engine.sound_mode.low_mode == 1
+
+
+def test_a_restart_with_saved_settings_writes_nothing(make_window):
+    """The window shows what the app restored with its panels' signals
+    blocked, so nothing is sent back to be saved again."""
+    values = {
+        'cutoffs/low': [400, 600, 800], 'cutoffs/high': [50, 150, 250], 'analysis/count_rate': 30,
+        'audio/gain': 2.0, 'analysis/fft_window': 'hamming', 'app/control_mode': 'DMX',
+        'dmx/node_ip': '192.168.1.250', 'dmx/port_address': [1, 2, 3],
+        'display/smoothing': 0.5, 'app/log_level': 'debug',
+    }
+    store = SettingsStore()
+    for key, value in values.items():
+        store.set(key, value)
+    store.flush()
+    before = on_disk(store)
+    w = make_window().window
+    assert not w.app.store.pending and on_disk(w.app.store) == before
+    assert w.controls.cutoffs('low') == [400, 600, 800]
+    assert w.settings_panel._window_combo.currentData() == 'hamming'
+    assert w.settings_panel._mode_combo.currentData() == 'DMX'
+    assert w.settings_panel.dmx._node == ('192.168.1.250', [1, 2, 3])
+    assert w.settings_panel.dmx._tester_btn.isEnabled()
 
 
 def test_hand_edited_cutoffs_are_put_in_order(make_window):
@@ -269,15 +292,15 @@ def test_missing_saved_devices_fall_back_to_defaults(make_window):
     store.set('audio/device', 'Unplugged USB Mic')
     store.set('midi/port', 'Unplugged Interface')
     w = make_window().window
-    assert w.engine.audio.device_name == 'Fake Mic'
-    assert w.midi_out.port_label == 'PyLZR-MIDI (virtual)'
+    assert w.app.engine.audio.device_name == 'Fake Mic'
+    assert w.app.midi_out.port_label == 'PyLZR-MIDI (virtual)'
 
 
 def test_saved_loopmidi_port_missing_on_windows(make_window):
     fake_rtmidi.reset('win')
     SettingsStore().set('midi/port', 'PyLZR-MIDI 1')
     w = make_window().window
-    assert not w.midi_out.connected                     # same as a fresh start without loopMIDI
+    assert not w.app.midi_out.connected                     # same as a fresh start without loopMIDI
 
 
 def test_reset_to_defaults(make_window):
@@ -287,13 +310,13 @@ def test_reset_to_defaults(make_window):
 
     assert w.controls.cutoffs('low') == DEFAULTS['cutoffs/low']
     assert w.controls.cutoffs('high') == DEFAULTS['cutoffs/high']
-    assert w.engine.analyzer.count_rate == DEFAULTS['analysis/count_rate']
-    assert w.engine.gain == 1.0
+    assert w.app.engine.analyzer.count_rate == DEFAULTS['analysis/count_rate']
+    assert w.app.engine.gain == 1.0
     assert w.settings_panel._window_combo.currentData() == 'rectangle'
     assert w.spectrum_widget._smoothing == 0.0
     assert w.settings_panel._log_combo.currentData() == 'info'
-    assert w.engine.audio.device_name == 'Fake Mic'
-    assert w.midi_out.port_label == 'PyLZR-MIDI (virtual)'
+    assert w.app.engine.audio.device_name == 'Fake Mic'
+    assert w.app.midi_out.port_label == 'PyLZR-MIDI (virtual)'
     store = SettingsStore()
     assert {key: store.get(key) for key in DEFAULTS} == DEFAULTS
 
@@ -311,25 +334,25 @@ def test_closing_right_after_a_change_writes_it_after_the_blackout(make_window, 
     w = h.window
     w.settings_panel.set_control_mode('DMX')
     w.settings_panel.set_gain(2.5)
-    assert w.store.pending
-    assert 'gain=2.5' not in on_disk(w.store)
+    assert w.app.store.pending
+    assert 'gain=2.5' not in on_disk(w.app.store)
 
     seen = {}
-    real_flush = w.store.flush
-    real_shutdown = w.engine.shutdown
+    real_flush = w.app.store.flush
+    real_shutdown = w.app.engine.shutdown
 
     def flush():
         seen['dark_at_flush'] = sum(p['data'] == bytes(512) for p in dmx_packets())
         real_flush()
 
     def shutdown():
-        seen['on_disk_at_shutdown'] = 'gain=2.5' in on_disk(w.store)
+        seen['on_disk_at_shutdown'] = 'gain=2.5' in on_disk(w.app.store)
         real_shutdown()
 
-    monkeypatch.setattr(w.store, 'flush', flush)
-    monkeypatch.setattr(w.engine, 'shutdown', shutdown)
+    monkeypatch.setattr(w.app.store, 'flush', flush)
+    monkeypatch.setattr(w.app.engine, 'shutdown', shutdown)
     h.close()
     assert seen['dark_at_flush'] >= 3
     assert seen['on_disk_at_shutdown']
-    assert 'gain=2.5' in on_disk(w.store)
-    assert not w.store.pending
+    assert 'gain=2.5' in on_disk(w.app.store)
+    assert not w.app.store.pending

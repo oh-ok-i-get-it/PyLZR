@@ -17,7 +17,7 @@ SRC      = Path(__file__).resolve().parents[1] / 'src'
 FIXTURES = SRC / 'pylzr' / 'fixtures'
 
 HEAVY = ('PyQt5', 'socket', 'pyaudio', 'rtmidi', 'numpy')
-OTHER_LAYERS = ('gui', 'dmx', 'audio', 'midi', 'analysis', 'engine')
+OTHER_LAYERS = ('gui', 'dmx', 'audio', 'midi', 'analysis', 'engine', 'app')
 
 
 def test_fixtures_package_loads_nothing_heavy():

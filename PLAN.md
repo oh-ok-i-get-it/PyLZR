@@ -25,8 +25,7 @@ Open questions continue the global numbering: Task 12 has Q29–Q31, Task 13 has
 numbered from Q36 when Task 14 is planned.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12; 1621 planned
-  after Task 13.
+- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12, 1621 after Task 13.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 - A regression table: break each guard, see its tests fail, restore the file byte for byte.
@@ -79,7 +78,7 @@ regression table (plan §7.5). Manual (you, optional): MIDI mode with SoundSwitc
 
 ---
 
-## Task 13 — A non-GUI app object (I3, with I10 and P11) [careful]
+## Task 13 — A non-GUI app object (I3, with I10 and P11) [careful] — DONE
 
 - Design: `docs/design/app-object.md`.
 - In-depth plan: `docs/plans/task-13-app-object.md`.
@@ -98,7 +97,8 @@ regression table (plan §7.5). Manual (you, optional): MIDI mode with SoundSwitc
   - `tests/conftest.py`: `make_window` builds an `App`;
   - `tests/helpers.py`: `WindowHarness` reaches the engine through `window.app`.
 
-**Change:** the design's six migration steps, each leaving the suite green.
+**Change:** the design's six migration steps, each leaving the suite green. (Built in one pass, so step 1's aliases
+were never needed.)
 1. `App` owns what `MainWindow.__init__` builds today: the store, the library, MIDI, discovery, DMX, the switch, the
    engine, the key mapper and the emergency stop. The window keeps aliases for now.
 2. The handlers that touch no widget become `App` methods:

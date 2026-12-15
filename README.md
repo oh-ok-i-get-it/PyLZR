@@ -33,6 +33,7 @@ pylzr/
 ├── src/
 │   └── pylzr/
 │       ├── __main__.py      # Entry point for console
+│       ├── app.py           # App: owns the subsystems, settings and emergency stop (no widgets)
 │       ├── engine.py        # Audio → FFT → averages → sound mode pipeline (no GUI)
 │       ├── audio/           # PyAudio capture stream (callback mode)
 │       ├── analysis/        # Frequency bands, FFT worker, windowed averages, sound modes

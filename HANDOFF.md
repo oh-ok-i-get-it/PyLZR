@@ -3,17 +3,57 @@
 ## Current state
 
 Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
-(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`.
+(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`, and the
+Task 13 plan as `91b9631`.
 
-**Task 13 (the app object, I3 with I10 and P11) is planned, not started.** Plan: `docs/plans/task-13-app-object.md`.
-It is not committed yet, nor are the PLAN, design note and AUDIT updates that go with it.
-- Q32–Q35 are assumptions (the name `App`; the tester's rig through `fixtures_changed`; no headless entry yet;
-  display-only keys with the window).
-- Three gaps in the design were found while planning and are fixed in the plan:
-  - startup messages would miss the window's console, so `App.startup_log` is replayed into it;
-  - a start must not write the restored settings, so `settings_applied` is shown with the panels' signals blocked;
-  - P11 needs `NodeDiscovery.set_watching`, owned by `App`.
-- Planned: 1596 → 1621 tests.
+**Task 13 (the app object, I3 with I10 and P11) is built, not committed.** Plan: `docs/plans/task-13-app-object.md`.
+Suite: 1621 passed (1596 + 25, as planned).
+
+What changed (Task 13), as in the plan's §2:
+- New `src/pylzr/app.py`: `App(QObject)` and `APP_KEYS`.
+  - It owns the store, the library, MIDI, discovery, DMX, the switch, the engine, the key mapper, the emergency
+    stop's registrations and the SPACE arm (moved word for word).
+  - `startup_log`: what `__init__` logged, which the window replays into its console.
+  - `start()` applies the saved settings through `_apply_…` methods that don't save, then emits `settings_applied`.
+    `shutdown()` runs the close order and is idempotent.
+  - The commands and signals are those in the plan's table.
+- `gui/main_window.py`: `MainWindow(app)`, a view.
+  - It shows `settings_applied` with its panels' signals blocked.
+  - It keeps the display-only keys (Q35) and the tester.
+  - `_show_fixtures` builds one rig (I10).
+  - `closeEvent` calls `app.shutdown()`, then closes the tester.
+- `dmx/discovery.py` (P11): `set_watching` and `_update_drain`. The 50 ms read timer runs only while a search runs or
+  in DMX mode.
+- `__main__.py`: `App(safety=)` → `MainWindow(app)` → `app.start()` → `show()`.
+- Tests:
+  - new `test_app.py` (20);
+  - `test_discovery.py` +3, and the ping test sets watching first;
+  - +1 each in `test_main_window_fixtures.py` (I10) and `test_settings_store.py` (a restart writes nothing);
+  - `'app'` is in `test_architecture`'s `OTHER_LAYERS`;
+  - `conftest` (`make_window` builds an `App`; the network fakes patch `pylzr.app`), `helpers.WindowHarness`
+    (through `window.app`; it also deletes the app);
+  - 149 `w.<subsystem>` uses became `w.app.<subsystem>`;
+  - `test_safety`: the class swap is on the app; the `main()` stub records `qapp, App, window, start, show`.
+
+Results (Task 13):
+- `pytest -q`: 1621 passed, three runs in a row (16.53 s, 16.94 s, 18.32 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- No `<window>.<subsystem>` left in the tests (`git grep`), and `main_window.py` builds no subsystem.
+- Regression table (plan §7.4, `scratchpad/regress13.py`): all 13 rows, 16 test runs, caught. Every file was restored
+  byte for byte (`git diff --stat` identical before and after).
+- Manual check (plan §7.5, optional) **not run**.
+
+Deviations from the plan (also in the design note's "As built"):
+- Built in one pass, not six green steps: no interim aliases. The suite passed unchanged in count (1596) right after
+  the move, before any new test.
+- `main_window.py` imports `App` only for type hints: `pylzr.app` imports `gui.settings_store`, which loads the `gui`
+  package, so a runtime import would go in a circle.
+- The regression table was corrected in the plan (§7.4):
+  - the "no replay" row can only be caught by the no-input test, since fixture problems are now logged in
+    `start()`, after the window's handler is attached;
+  - the "recorder left attached" row is caught by `test_app.py` #6;
+  - #18 checks that a second `shutdown()` reaches no subsystem, since each close is already idempotent and sends
+    nothing extra.
 
 **Task 12 (cues instead of MIDI note numbers, I2) is committed as `fb86399`.** Plan: `docs/plans/task-12-cues.md`.
 Suite: 1596 passed (1535 + 61, as planned).
@@ -294,8 +334,8 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 13 plan (`docs/plans/task-13-app-object.md`) and commit it. Then build Task 13 in the plan's order
-(section 5), and stop for review. Still open:
+Review and commit Task 13. Then plan Task 14 (the pull-model frame clock, `docs/design/frame-clock.md`; its
+questions from Q36), and stop for review. Still open:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13);
 - Q28 (Task 10, item 30 below).

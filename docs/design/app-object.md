@@ -1,6 +1,7 @@
 # Design: a non-GUI app object (D3 prep 2)
 
-PLAN Task 13; in-depth plan `docs/plans/task-13-app-object.md`. Updated 15 Dec 2026 while planning it. The changes:
+PLAN Task 13; in-depth plan `docs/plans/task-13-app-object.md`. **Built in Task 13** (`src/pylzr/app.py`); see
+"As built" under Migration. Updated 15 Dec 2026 while planning it. The changes:
 - the signals' exact shapes (the audio status carries Task 7's reason);
 - `startup_log`, so messages logged while `App` is built still reach the window's console;
 - `settings_applied`, so a start restores without writing;
@@ -102,6 +103,15 @@ MainWindow(app)`, `app.start()`, `window.show()`.
 | `start()` never called (a test forgot) | nothing runs, nothing is sent |
 
 ## Migration (each step leaves the app working)
+As built (Task 13): the end state was built in one pass, so there were no interim aliases (step 1). The tests moved
+to `w.app.<subsystem>` in the same change, and the suite was green before and after. Also:
+- `pylzr.app` imports `gui.settings_store`, which loads the `gui` package, so `main_window.py` imports `App` only for
+  type hints (otherwise the imports would go in a circle).
+- Leaving DMX, `App` clears the test values and then stops the output; `shutdown()` stops it and then clears them.
+  Both are today's orders. The wire is the same either way: blackouts ignore overrides.
+- `set_fft_window` and `set_control_mode` do nothing when the value is unchanged. That keeps today's log lines, since
+  the combos emitted only on a change.
+
 1. Create `App` holding exactly the objects `MainWindow.__init__` builds at `main_window.py:54-68`; `MainWindow`
    keeps attributes as aliases (`self.engine = app.engine`, …) so `tests/helpers.py:119` and the existing tests pass.
 2. Move the handlers that touch no widget (`_on_control_mode_changed` minus the `set_tester_enabled` call,

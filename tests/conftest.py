@@ -79,17 +79,17 @@ def _fresh_state(tmp_path):
 
 @pytest.fixture(autouse=True)
 def _no_real_network(monkeypatch):
-    """Windows send DMX and look for nodes through fake sockets, so no test
-    ever puts Art-Net packets on the real network or depends on this
-    computer's network adapters (tests of pylzr.dmx pass FakeSocket or a
-    loopback address themselves)."""
+    """Apps (and so windows) send DMX and look for nodes through fake
+    sockets, so no test ever puts Art-Net packets on the real network or
+    depends on this computer's network adapters (tests of pylzr.dmx pass
+    FakeSocket or a loopback address themselves)."""
     from functools import partial
 
-    import pylzr.gui.main_window as main_window
+    import pylzr.app as app_module
     from pylzr.dmx import DMXOutput, NodeDiscovery
-    monkeypatch.setattr(main_window, 'DMXOutput', partial(DMXOutput, socket_factory=fake_udp.FakeSocket))
-    monkeypatch.setattr(main_window, 'NodeDiscovery', partial(NodeDiscovery, socket_factory=fake_udp.FakeSocket,
-                                                              broadcasts=lambda: ['10.255.255.255']))
+    monkeypatch.setattr(app_module, 'DMXOutput', partial(DMXOutput, socket_factory=fake_udp.FakeSocket))
+    monkeypatch.setattr(app_module, 'NodeDiscovery', partial(NodeDiscovery, socket_factory=fake_udp.FakeSocket,
+                                                             broadcasts=lambda: ['10.255.255.255']))
 
 
 @pytest.fixture(autouse=True)
@@ -111,13 +111,19 @@ def os_name(request):
 
 @pytest.fixture
 def make_window(qapp):
-    """Factory for harnessed main windows; closes and deletes them afterwards."""
+    """Factory for harnessed main windows, each the view of a new App
+    (App(**kwargs), the window, then app.start(), as main() does); closes
+    and deletes them afterwards."""
+    from pylzr.app import App
     from pylzr.gui import MainWindow
 
     created = []
 
     def factory(**kwargs) -> WindowHarness:
-        harness = WindowHarness(MainWindow(**kwargs))
+        app = App(**kwargs)
+        window = MainWindow(app)
+        app.start()
+        harness = WindowHarness(window)
         created.append(harness)
         return harness
 

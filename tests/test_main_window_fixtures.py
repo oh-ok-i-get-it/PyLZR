@@ -68,7 +68,7 @@ def test_fixtures_folder_is_next_to_the_settings_file(harness):
     store = SettingsStore()
     assert store.fixtures_folder == Path(store.path).parent / 'fixtures'     # …/PyLZR/PyLZR.ini → …/PyLZR/fixtures
     assert store.fixtures_folder.parent.name == 'PyLZR'
-    assert harness.window.library.folder == store.fixtures_folder
+    assert harness.window.app.library.folder == store.fixtures_folder
 
 
 def test_starts_with_the_shipped_types_and_no_fixtures(harness):
@@ -85,7 +85,7 @@ def test_adding_saves_the_patch(harness):
     fl._add_btn.click()
     fl._add_btn.click()
     expected = Patch((PatchEntry('Laser 1', GRUOLIN, 1), PatchEntry('Laser 2', GRUOLIN, 37)))
-    assert saved_patch() == expected == harness.window.library.patch
+    assert saved_patch() == expected == harness.window.app.library.patch
     assert fl.rows() == [('Laser 1', GRUOLIN, 1), ('Laser 2', GRUOLIN, 37)]
 
 
@@ -139,10 +139,26 @@ def test_a_failed_save_is_logged_and_the_list_goes_back(harness, monkeypatch):
 
     def refuse(patch):
         raise PermissionError(13, 'Permission denied')
-    monkeypatch.setattr(harness.window.library, 'save_patch', refuse)
+    monkeypatch.setattr(harness.window.app.library, 'save_patch', refuse)
     fl._add_btn.click()
     assert fl.rows() == [('Laser 1', GRUOLIN, 1)]
     assert f"Fixtures: couldn't save {folder() / 'patch.json'} (Permission denied)" in console(harness)
+
+
+def test_each_fixtures_refresh_builds_one_rig(harness, monkeypatch):
+    """Audit I10: the list and the open tester share one rig per refresh."""
+    w = harness.window
+    w.settings_panel.set_control_mode('DMX')
+    w.settings_panel.dmx._tester_btn.click()
+    library, built = w.app.library, []
+    real_rig = library.rig
+
+    def rig():
+        built.append(real_rig())
+        return built[-1]
+    monkeypatch.setattr(library, 'rig', rig)
+    w.app.reload_fixtures()
+    assert len(built) == 1
 
 
 # ── Files changed by hand, and problems ──────────────────────────────────

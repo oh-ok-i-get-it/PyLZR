@@ -13,7 +13,7 @@ from pylzr.gui.settings_store import SettingsStore
 
 
 def frame(harness) -> bytes:
-    harness.window.dmx_out._tick()
+    harness.window.app.dmx_out._tick()
     return dmx_packets()[-1]['data']
 
 
@@ -64,7 +64,7 @@ def test_closing_the_tester_clears_and_forgets(harness):
     tester, tab = setup(harness)
     tab._power.setChecked(True)
     tester.close()
-    assert frame(harness) == bytes(512) and not harness.window.dmx_out.universe.has_overrides
+    assert frame(harness) == bytes(512) and not harness.window.app.dmx_out.universe.has_overrides
     assert tab.state() == {}                                                # opening again starts unset
 
 
@@ -158,11 +158,11 @@ def test_a_failed_save_says_why_and_changes_nothing(harness, monkeypatch):
 
     def refuse(binding):
         raise OSError(28, 'No space left on device')
-    monkeypatch.setattr(harness.window.library, 'save_binding', refuse)
+    monkeypatch.setattr(harness.window.app.library, 'save_binding', refuse)
     tag(tab, 7, 'fan')
     assert f"Patterns: couldn't save {yours()} (No space left on device)" in console(harness)
     assert tab.problem() == "Couldn't save: No space left on device"
-    assert not yours().exists() and harness.window.library.renderers[GRUOLIN].library.entries == ()
+    assert not yours().exists() and harness.window.app.library.renderers[GRUOLIN].library.entries == ()
     assert tab._name.text() == 'fan' and tab.loaded() is None
 
 

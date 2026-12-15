@@ -127,9 +127,9 @@ def wait_for_note_offs():
 class WindowHarness:
     """Drives a real main window with fake audio and records its output.
 
-    This is the ONLY place the tests reach into the window's internals (its
-    AudioEngine). When a refactor moves the pipeline, update this class —
-    the tests that use it should not need to change.
+    This is the ONLY place the tests reach into the window's app for the
+    pipeline (its AudioEngine). When a refactor moves the pipeline, update
+    this class — the tests that use it should not need to change.
 
     Recorded output:
       frames   — (low.sum, med.sum, high.sum) of every raw FFT frame's bands
@@ -143,7 +143,7 @@ class WindowHarness:
         self.frames: list[tuple[float, float, float]] = []
         self.averages: list[tuple[float, float]] = []
 
-        engine = window.engine
+        engine = window.app.engine
         def record_frame(spectrum):
             low, med, high, _ = engine.bands.split(spectrum)
             self.frames.append((float(low.sum()), float(med.sum()), float(high.sum())))
@@ -157,16 +157,18 @@ class WindowHarness:
         target = len(self.frames) + len(chunks)
         for chunk in chunks:
             fake_pyaudio.deliver(np.asarray(chunk, dtype=np.int16).tobytes(),
-                                 stream=self.window.engine.audio._stream)
+                                 stream=self.window.app.engine.audio._stream)
         wait_until(lambda: len(self.frames) >= target)
 
     def key(self, qt_key):
         QTest.keyClick(self.window, qt_key)
 
     def close(self):
-        """Close the window (runs its closeEvent) and schedule its deletion."""
+        """Close the window (runs its closeEvent, which shuts its app down) and
+        schedule the deletion of both."""
         if self.closed:
             return
         self.closed = True
         self.window.close()
         self.window.deleteLater()
+        self.window.app.deleteLater()

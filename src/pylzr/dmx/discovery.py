@@ -39,13 +39,16 @@ class NodeDiscovery(QObject):
     One per app: it owns the socket listening on the Art-Net port, which is
     opened the first time it's needed (search() or ping()), so a firewall
     prompt only ever appears then. Everything runs on the GUI thread; waiting
-    replies are read every 50 ms without blocking.
+    replies are read every 50 ms without blocking, but only while a search
+    runs or someone is watching for answers (set_watching: the DMX output
+    asking its node, in DMX mode). Otherwise replies wait in the socket
+    (audit P11).
 
     search() asks every network (each local broadcast address, plus
     extra_targets such as the configured node) and collects answers for a
     couple of seconds, then emits search_finished(list of PollReply), one per
-    node reply (ip, bind index). ping(ip) asks one node. Every valid reply,
-    from a search or a ping, is emitted as reply_received(PollReply);
+    node reply (ip, bind index). ping(ip) asks one node. Every valid reply
+    read, from a search or a ping, is emitted as reply_received(PollReply);
     anything else arriving on the port (our own polls heard back, other
     Art-Net traffic) is ignored.
 
@@ -64,6 +67,7 @@ class NodeDiscovery(QObject):
         self._broadcasts = broadcasts or local_broadcasts
         self._listener: UdpListener | None = None
         self._found: dict[tuple[str, int], PollReply] | None = None   # None: not searching
+        self._watching = False
         self._warned = False
         self._closed = False
 
@@ -90,12 +94,20 @@ class NodeDiscovery(QObject):
         for target in targets:
             self._poll(target)
         self._search_timer.start(round(seconds * 1000))
+        self._update_drain()
         return True
 
     def ping(self, ip: str):
-        """Ask one node to answer (its reply comes as reply_received)."""
+        """Ask one node to answer. Its reply comes as reply_received while
+        watching or searching; otherwise it waits in the socket."""
         self._check_open()
         self._poll(ip)
+
+    def set_watching(self, on: bool):
+        """Whether replies are read when no search runs: on while someone
+        pings and wants the answers (App: in DMX mode)."""
+        self._watching = on
+        self._update_drain()
 
     def close(self):
         """Stop listening and release the socket. A running search ends
@@ -133,8 +145,17 @@ class NodeDiscovery(QObject):
             if self._listener.fallback:
                 log.warning(f'DMX: another program is using the Art-Net port ({ARTNET_PORT}), so some '
                             'nodes may not be found or confirmed. Close other Art-Net software if so.')
-            self._drain_timer.start()
+            self._update_drain()
         return self._listener
+
+    def _update_drain(self):
+        """The read timer runs only while there is a socket to read and
+        someone wants its replies: a search, or watching (P11)."""
+        wanted = self._listener is not None and not self._closed and (self.searching or self._watching)
+        if wanted and not self._drain_timer.isActive():
+            self._drain_timer.start()
+        elif not wanted:
+            self._drain_timer.stop()
 
     def _drain(self):
         for data, sender_ip in self._listener.receive():
@@ -149,4 +170,5 @@ class NodeDiscovery(QObject):
         if self._listener is not None:
             self._drain()                       # anything that arrived since the last read
         found, self._found = list(self._found.values()), None
+        self._update_drain()
         self.search_finished.emit(found)

@@ -354,12 +354,12 @@ window and no `QWidget` in the file.
 | Break | Must fail |
 |---|---|
 | `shutdown()` flushes the store before `dmx_out.stop()` | 6.1 #17, `test_closing_right_after_a_change_writes_it_after_the_blackout` |
-| `shutdown()` without its "done" flag | 6.1 #18 |
+| `shutdown()` without its "done" flag | 6.1 #18 (it checks that a second call reaches no subsystem: each one's close is idempotent, so nothing extra is sent) |
 | `App.__init__` doesn't register the `'midi'` stop | `test_midi_mode_stop_sends_all_notes_off_then_space_and_keeps_running` |
 | `start()` saves what it applies (commands instead of `_apply_…`) | 6.1 #4 |
 | The window shows `settings_applied` without blocking signals | 6.3 `test_a_restart_with_saved_settings_writes_nothing` |
-| `startup_log` not replayed | `test_window_opens_with_no_input_devices`, `test_a_broken_patch_never_stops_the_app` |
-| `startup_log` replayed and the recorder left attached | the same two (count == 1) |
+| `startup_log` not replayed | `test_window_opens_with_no_input_devices` (fixture problems are logged in `start()`, after the window's handler is attached, so the broken-patch test can't catch this) |
+| The startup recorder left attached | 6.1 #6 |
 | `set_control_mode` re-arms SPACE after `select()` | `test_a_stop_during_the_switch_to_midi_sends_space` |
 | `set_control_mode` not idempotent (re-runs on the same mode) | 6.1 #7 |
 | `_show_fixtures` builds two rigs | 6.3 |
