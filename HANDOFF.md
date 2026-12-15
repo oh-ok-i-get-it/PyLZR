@@ -5,7 +5,17 @@
 Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
 (D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`.
 
-**Task 12 (cues instead of MIDI note numbers, I2) is built, not committed.** Plan: `docs/plans/task-12-cues.md`.
+**Task 13 (the app object, I3 with I10 and P11) is planned, not started.** Plan: `docs/plans/task-13-app-object.md`.
+It is not committed yet, nor are the PLAN, design note and AUDIT updates that go with it.
+- Q32–Q35 are assumptions (the name `App`; the tester's rig through `fixtures_changed`; no headless entry yet;
+  display-only keys with the window).
+- Three gaps in the design were found while planning and are fixed in the plan:
+  - startup messages would miss the window's console, so `App.startup_log` is replayed into it;
+  - a start must not write the restored settings, so `settings_applied` is shown with the panels' signals blocked;
+  - P11 needs `NodeDiscovery.set_watching`, owned by `App`.
+- Planned: 1596 → 1621 tests.
+
+**Task 12 (cues instead of MIDI note numbers, I2) is committed as `fb86399`.** Plan: `docs/plans/task-12-cues.md`.
 Suite: 1596 passed (1535 + 61, as planned).
 
 What changed (Task 12), as in the plan's §2:
@@ -284,8 +294,11 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 12 (built, not committed). Decide Q29 and Q30 (`docs/design/cue-abstraction.md`), or keep them as built.
-Then plan Task 13 (the app object) in depth. Still open from Task 10: decide Q28 (item 30 below).
+Review the Task 13 plan (`docs/plans/task-13-app-object.md`) and commit it. Then build Task 13 in the plan's order
+(section 5), and stop for review. Still open:
+- Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
+- Q32–Q35 (Task 13);
+- Q28 (Task 10, item 30 below).
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
 marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).

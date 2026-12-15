@@ -1,5 +1,13 @@
 # Design: a non-GUI app object (D3 prep 2)
 
+PLAN Task 13; in-depth plan `docs/plans/task-13-app-object.md`. Updated 15 Dec 2026 while planning it. The changes:
+- the signals' exact shapes (the audio status carries Task 7's reason);
+- `startup_log`, so messages logged while `App` is built still reach the window's console;
+- `settings_applied`, so a start restores without writing;
+- P11's `NodeDiscovery.set_watching`.
+
+Open questions continue the global numbering (Q32 on).
+
 ## Scope
 One object owns the subsystems and their wiring: settings store, fixture library, MIDI output, node discovery, DMX
 output, the cue switch, the audio engine, the keyboard mapper, the emergency stop. `MainWindow` becomes a view: it
@@ -12,19 +20,22 @@ scope: a command-line interface (enabled, not built), moving anything onto anoth
 class App(QObject):
     """Everything PyLZR does that isn't a widget. Constructed once, before any window."""
     # Signals the GUI (or a CLI) listens to
-    audio_status_changed   = pyqtSignal(bool, str)      # ok, detail (device name or error)
-    audio_devices_changed  = pyqtSignal(list, int)      # [(index, name)], current index
+    audio_status_changed   = pyqtSignal(bool, str, str) # ok, detail (device name or error), reason (tooltip)
+    audio_devices_changed  = pyqtSignal(list, object)   # [(index, name)], current index or None (no input open)
     midi_ports_changed     = pyqtSignal(list, object)   # labels, current label or None
     midi_status_changed    = pyqtSignal(bool, str)
     control_mode_changed   = pyqtSignal(str)
-    fixtures_changed       = pyqtSignal()               # library reloaded or patch saved: ask for types/patch/problems
+    fixtures_changed       = pyqtSignal()               # library reloaded or a file saved: ask for types/patch/problems
     sound_mode_changed     = pyqtSignal(bool)
+    settings_applied       = pyqtSignal(dict)           # start()/reset_settings(): the saved values now in force
+    nodes_found            = pyqtSignal(list)           # [NodeChoice] when a search ends
+    startup_log: tuple[logging.LogRecord, ...]          # what __init__ logged, for a console attached afterwards
     # Pass-through objects the GUI reads from (no setters on them from the GUI side)
     store: SettingsStore; library: FixtureLibrary; engine: AudioEngine; dmx_out: DMXOutput
     midi_out: MIDIOutput; discovery: NodeDiscovery; output: OutputSwitch; safety: EmergencyStop
 
     def __init__(self, store: SettingsStore | None = None, safety: EmergencyStop | None = None)
-    def start(self) -> None                 # restore saved settings into the subsystems, start the engine
+    def start(self) -> None                 # restore saved settings (without saving them), announce them, start the engine
     def shutdown(self) -> None              # the safety-phase order: dmx stop → tester-independent closes → dmx close
 
     # Commands (what today's MainWindow handlers do minus the widget updates)
@@ -39,10 +50,12 @@ class App(QObject):
     def set_count_rate(self, frames: int) -> None
     def set_gain(self, gain: float) -> None
     def set_fft_window(self, name: str) -> None
-    def set_log_level(self, level: str) -> None
     def reset_settings(self) -> None
     def reload_fixtures(self) -> None
     def save_patch(self, patch: Patch) -> None
+    def save_binding(self, binding: Binding, change: str) -> str | None       # the reason on failure (logged), else None
+    def save_vocabulary(self, vocabulary: Vocabulary, category: str) -> str | None
+    def refresh_midi_ports(self) -> None
     def key_pressed(self, qt_key: int) -> None
     def set_test_values(self, start: int, values: Sequence[int]) -> None
     def clear_test_values(self) -> None
@@ -50,11 +63,28 @@ class App(QObject):
 # src/pylzr/gui/main_window.py
 class MainWindow(QWidget):
     def __init__(self, app: App)            # builds panels, connects panel signals → app methods, app signals → setters
+
+# src/pylzr/dmx/discovery.py  (audit P11)
+class NodeDiscovery:
+    def set_watching(self, on: bool) -> None   # App: on in DMX mode. The 50 ms read timer runs only while searching or watching
 ```
-Ownership: `App` owns every subsystem and the `EmergencyStop` registrations. The settings-save wiring
-(`main_window.py:162-171`) moves into `App` (the app saves what it applied, not what a widget emitted). Display-only
-state (smoothing, the spectrum widget's EMA) stays in the window: `display/smoothing` is saved by the window through
-`app.store`. The DMX tester window stays GUI-owned but drives `app.set_test_values`.
+Commands apply and save, as the window's handlers did. `start()` and `reset_settings()` apply through private
+`_apply_…` methods that don't save (today the save wiring was connected after the restore). Then they emit
+`settings_applied`, which the window shows with its panels' signals blocked.
+
+`App.__init__` logs while it builds the subsystems (MIDI port opened, no input device, a busy Art-Net port). Those
+messages would miss the window's console, which is made later. So `__init__` records them in `startup_log`, and the
+window replays them before attaching its own handler.
+
+The saved keys that only change the display (`display/smoothing`, `app/log_level`) stay with the window, which saves
+them through `app.store` (ASSUMPTION(Q35)).
+Ownership: `App` owns every subsystem, the `EmergencyStop` registrations and the SPACE arm. The settings-save wiring
+moves into `App` (the app saves what it applied, not what a widget emitted). Display-only state stays in the window:
+smoothing, the spectrum widget's EMA, the console's log level. `display/smoothing` and `app/log_level` are saved by
+the window through `app.store`.
+
+The DMX tester window stays GUI-owned, but drives `app.set_test_values`. Leaving DMX, `App` clears the test values
+before the blackout (what the tester's `closed` signal did), and the window then closes the tester.
 
 ## Threading / timing
 All on the GUI thread, as today. `App` is a `QObject` so its signals are queued correctly if a subsystem later moves
@@ -84,8 +114,9 @@ MainWindow(app)`, `app.start()`, `window.show()`.
 3. Move `_apply_settings`/`_save_changes` (`main_window.py:149-171`) into `App.start()`; the window shows what the app
    applied by listening to the signals (the same path user input takes today).
 4. Move the `EmergencyStop` registration and `closeEvent` order into `App.shutdown()`; `closeEvent` calls it.
-5. `tests/test_app.py`: control mode, node, patch save, sound-mode toggle and shutdown order with no window; move the
-   cases from `tests/test_main_window_dmx.py` that never look at a widget. Keep the window tests for the rest.
+5. `tests/test_app.py`: control mode, node, patch save, sound-mode toggle and shutdown order with no window. The
+   window tests stay where they are: they drive the app through the panels, which is the wiring the window keeps
+   (changed while planning Task 13; it said "move").
 6. Drop the aliases once no test uses `window.<subsystem>` (the harness uses `window.app.engine`).
 
 ## Tests
@@ -96,11 +127,10 @@ test that `App()` + `start()` + `shutdown()` sends no DMX in MIDI mode and the b
 Builds on the safety phase (ownership of the stop; the audio status from P4/P6) and the cue abstraction (`output` is a `CueOutput` switch). The
 frame clock and D3's scene player are created by `App`.
 
-## Open questions
-- **Q1.** Name: `App`, `Session`, or `Controller`? (`App` collides a little with `QApplication` in conversation.)
-- **Q2.** Should the DMX tester's `set_rig` updates (`main_window.py:311-312`) go through `fixtures_changed`, or stay a
-  direct call from the window? The signal is cleaner; the direct call is what exists.
-- **Q3.** Is a headless `pylzr --no-gui` entry wanted in D3 (sound mode + scenes on a venue laptop with the window
-  closed), or only the testability? Decides whether `App` gets its own console status output now.
-- **Q4.** Keep `display/smoothing` with the window (a display setting) or move every saved key into `App` for one
-  save path?
+## Open questions (assumptions until you decide)
+| Q | Question | Built as | Alternative |
+|---|---|---|---|
+| Q32 (was Q1) | Name: `App`, `Session`, or `Controller`? (`App` collides a little with `QApplication` in conversation.) | `App`; next to it the Qt one is called `qapp` | `Session` |
+| Q33 (was Q2) | Should the DMX tester's `set_rig` updates go through `fixtures_changed`, or stay a direct call? | Through the signal: the window's `fixtures_changed` slot builds one rig for the list and the tester (I10) | `App` hands the rig over directly |
+| Q34 (was Q3) | Is a headless `pylzr --no-gui` entry wanted in D3 (sound mode + scenes on a venue laptop with the window closed), or only the testability? | Only the testability; `App` has no console status output of its own | the entry and a status line now |
+| Q35 (was Q4) | Keep `display/smoothing` with the window, or move every saved key into `App` for one save path? | With the window, and `app/log_level` too: both only change what the window shows | every key in `App` |

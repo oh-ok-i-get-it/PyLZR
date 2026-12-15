@@ -18,14 +18,15 @@ Design notes:
 - Task 13: `docs/design/app-object.md`.
 - Task 14: `docs/design/frame-clock.md`.
 
-In-depth plans: `docs/plans/task-12-cues.md`. Tasks 13 and 14 get theirs when they start, written against the code
-as the task before leaves it.
+In-depth plans: `docs/plans/task-12-cues.md`, `docs/plans/task-13-app-object.md`. Task 14 gets its plan when it
+starts, written against the code as Task 13 leaves it.
 
-Open questions continue the global numbering: Task 12 has Q29–Q31. The app object's Q1–Q4 are numbered from Q32 when
-Task 13 is planned, and the frame clock's after them.
+Open questions continue the global numbering: Task 12 has Q29–Q31, Task 13 has Q32–Q35. The frame clock's are
+numbered from Q36 when Task 14 is planned.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12.
+- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12; 1621 planned
+  after Task 13.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 - A regression table: break each guard, see its tests fail, restore the file byte for byte.
@@ -80,9 +81,13 @@ regression table (plan §7.5). Manual (you, optional): MIDI mode with SoundSwitc
 
 ## Task 13 — A non-GUI app object (I3, with I10 and P11) [careful]
 
-- Design: `docs/design/app-object.md`. Q1 (name), Q2 (tester `set_rig` via `fixtures_changed`), Q3 (headless entry
-  in D3?) and Q4 (where `display/smoothing` is saved) get numbers from Q32 on when this task is planned.
-- In-depth plan: written when the task starts.
+- Design: `docs/design/app-object.md`.
+- In-depth plan: `docs/plans/task-13-app-object.md`.
+- Questions, built as assumptions:
+  - Q32: the name is `App`;
+  - Q33: the tester's rig comes through `fixtures_changed`;
+  - Q34: no headless entry point yet;
+  - Q35: the display-only keys stay with the window.
 
 **Files:**
 - New: `src/pylzr/app.py` (`App(QObject)`), `tests/test_app.py`.
@@ -100,12 +105,16 @@ regression table (plan §7.5). Manual (you, optional): MIDI mode with SoundSwitc
    - control mode, node, find, audio device, rescan, MIDI port, reset, patch save, binding and vocabulary save;
    - each with a signal the window shows (`audio_status_changed`, `midi_ports_changed`, `fixtures_changed`, …);
    - I10: the window's fixture view builds `library.rig()` once per refresh.
-3. `App.start()` applies the saved settings and saves later changes (today `_apply_settings` / `_save_changes`).
-4. `App.shutdown()` registers and unregisters the emergency stops, holds the SPACE arm and runs the safety-phase
-   close order. It is idempotent, and `closeEvent` calls it.
-5. `tests/test_app.py` covers control mode, node, patch save, sound-mode toggle and shutdown order with no window. It
-   also takes the widget-free cases from `test_main_window_dmx.py` and `test_safety.py`.
+3. `App.start()` applies the saved settings without writing them, then emits `settings_applied`. The window shows
+   them with its panels' signals blocked. Commands (user input) apply and save.
+4. `App.shutdown()` runs the safety-phase close order and then unregisters the emergency stops. It is idempotent, and
+   `closeEvent` calls it. The stops and the SPACE arm are `App`'s from step 1.
+5. `tests/test_app.py`: 20 headless tests. The window tests stay where they are: they drive the app through the
+   panels, which is the wiring the window keeps.
 6. The aliases are dropped. Tests use `w.app.<subsystem>` (about 150 uses).
+
+Startup messages: `App.__init__` records what it logs (`startup_log`). The window replays it into its console before
+attaching its handler, so the no-input warning and fixture problems still show there once.
 
 P11: discovery's 50 ms drain timer runs only while a search is running or the DMX output is watching its node. Today
 it starts on the first poll and never stops (`discovery.py:136`).
@@ -116,8 +125,11 @@ it starts on the first poll and never stops (`discovery.py:136`).
 - With no window, `App()` + `start()` + `shutdown()` sends no DMX in MIDI mode and the blackout sequence in DMX mode.
   A second `shutdown()` sends nothing.
 - No drain timer is running in MIDI mode after a search ends.
+- A start with saved settings writes nothing.
+- Startup messages appear in the window's console exactly once.
 
-**Verify:** suite ×3; `ruff check .`; a regression table (shutdown order, idempotence, the SPACE arm, the P11 timer).
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1621); `ruff check .`; golden files unchanged; the
+regression table (plan §7.4).
 
 ---
 
