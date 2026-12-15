@@ -25,13 +25,13 @@ D2 and D2.5 were finished (v0.6.0).
 ## Next
 
 ### D3 prep: three refactors with no behaviour change
-1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`. Sound mode and the keyboard emit a
-   `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
-2. **A non-GUI app object** — `docs/design/app-object.md`. Owns the subsystems and their wiring; `MainWindow`
-   becomes a view. Enables headless use and scene tests without a window. Audit I10 (build `library.rig()` once per
-   fixtures refresh) folds in here.
-3. **A pull-model frame clock** — `docs/design/frame-clock.md`. `DMXOutput` asks a frame source for the base layer
-   on every tick, with one monotonic clock for animation and output.
+1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`; PLAN Task 12. Sound mode and the
+   keyboard emit a `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
+2. **A non-GUI app object** — `docs/design/app-object.md`; PLAN Task 13. Owns the subsystems and their wiring;
+   `MainWindow` becomes a view. Enables headless use and scene tests without a window. Audit I10 (build
+   `library.rig()` once per fixtures refresh) folds in here.
+3. **A pull-model frame clock** — `docs/design/frame-clock.md`; PLAN Task 14. `DMXOutput` asks a frame source for the
+   base layer on every tick, with one monotonic clock for animation and output.
 
 ### D3: scenes → v0.7.0 — `docs/design/d3-scenes.md`
 Named looks written in attributes (per fixture or for every fixture), a cue→scene map, playback through the frame

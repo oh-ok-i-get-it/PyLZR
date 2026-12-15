@@ -2,10 +2,32 @@
 
 ## Current state
 
-Branch `hayden/components-pt3`. Tasks 1–10 are committed (Task 7 as `4db39f7`, Task 8 as `39dfa7f`, Task 9 as
-`789f0e8`, Task 10 as `8acfb1f`), the audit as `ffc3c35`. D2 and D2.5 are done: the branch is v0.6.0.
+Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
+(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. Suite: 1535 tests.
 
-**Task 11 (CI fixes: Python 3.11 and fresh Windows checkouts) is built, not committed.** Plan:
+**D3 prep is planned, not started.** These docs are new or changed, and not committed yet:
+- `PLAN.md`, rewritten: Tasks 12–14, the three D3 prep refactors (I2, I3, I4). The old plan is in
+  `git show f5f4232:PLAN.md`.
+- `docs/plans/task-12-cues.md`: the in-depth plan for Task 12 (cues instead of MIDI note numbers). Tasks 13 and 14
+  get theirs when they start.
+- `docs/design/cue-abstraction.md`: brought up to date with D2.5.
+  - The SPACE repeat rule (Q21) moves into `MIDIOutput.send`.
+  - `MIDIOutput.press_note` stays as the note-level method.
+  - The questions are numbered Q29–Q31.
+- `docs/AUDIT.md` (the I2–I4 rows, two stale statuses) and `ROADMAP.md` (D3 prep items name their tasks).
+
+Decided while planning (15 Dec 2026):
+- Q31: sound mode's and the keyboard's console lines drop the MIDI note (`SoundMode: LOW=2 HIGH=0 | DualMode=2`,
+  `Key: q`). The MIDI output logs the note at DEBUG.
+- Only Task 12 gets its in-depth plan now.
+
+Still assumptions for Task 12:
+- Q29: a key cue is its index; its name is for logs.
+- Q30: `ModeCue` carries no averages.
+
+The Task 11 notes below are kept for reference.
+
+**Task 11 (CI fixes: Python 3.11 and fresh Windows checkouts) is committed as `78752e2`.** Plan:
 `docs/plans/task-11-ci-fixes.md` (`cfe2f73`). Suite: 1535 passed (1533 + 2, as planned).
 
 What changed (Task 11), as in the plan's §2:
@@ -38,8 +60,8 @@ Results (Task 11):
     test.
   - A `= dict()` default in a throwaway dataclass: #1 fails and names `Throwaway.things`.
   - Every file was restored byte for byte.
-- **Still to check after your push:** every CI job on the PR (I can't see CI from here). Another machine's old
-  working copy may still have a CRLF binding until that file is checked out again.
+- The PR was merged (`f5f4232`); its CI results weren't checked from here. Another machine's old working copy may still have a CRLF
+  binding until that file is checked out again.
 
 Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
 Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
@@ -227,9 +249,8 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 11 (built, not committed), then push and check that every CI job on the PR passes. Still open from
-Task 10: decide Q28 (item 30 below). Once CI is green, merging the branch as v0.6.0 is your call. Then the D3 prep
-refactors, in the order in `ROADMAP.md`.
+Review the D3 prep plan (`PLAN.md`) and the Task 12 plan (`docs/plans/task-12-cues.md`), and commit them. Then build
+Task 12 in the plan's order (section 5), and stop for review. Still open from Task 10: decide Q28 (item 30 below).
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
 marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).
