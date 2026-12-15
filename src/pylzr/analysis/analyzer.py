@@ -18,9 +18,10 @@ class AudioAnalyzer:
         self._count_rate = val
         self._low_scale  = 1000.0  / val
         self._high_scale = 10000.0 / val
-        self._reset()
+        self.reset()
 
-    def _reset(self):
+    def reset(self):
+        """Drop the partly filled window: the next push() starts a new one."""
         # Start from int 0 like sum(), so totals accumulate in the same order
         # and precision as summing the stored values would
         self._frames   = 0
@@ -34,6 +35,6 @@ class AudioAnalyzer:
         self._frames   += 1
         if self._frames >= self._count_rate:
             result = (self._low_sum * self._low_scale, self._high_sum * self._high_scale)
-            self._reset()
+            self.reset()
             return result
         return None

@@ -85,7 +85,6 @@ class SpectrumWidget(QWidget):
         self._smoothing = 0.0
         self._smoothed: np.ndarray | None = None
 
-        pg.setConfigOptions(antialias=True)
         self._gfx = pg.GraphicsLayoutWidget()
         self._gfx.setBackground(theme.BG)
         self._build_plots()

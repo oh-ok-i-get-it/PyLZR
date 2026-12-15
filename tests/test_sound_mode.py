@@ -20,9 +20,11 @@ DUAL_MODE_OFFSET = 15
 class RecordingOutput:
     def __init__(self):
         self.notes = []
+        self.skips = []      # skip_if_last per note
 
-    def press_note(self, note):
+    def press_note(self, note, *, skip_if_last=False):
         self.notes.append(note)
+        self.skips.append(skip_if_last)
 
 
 def make_sound_mode(output, low=DEFAULT_CUTOFFS, high=DEFAULT_CUTOFFS, dm_toggle_rate=120):
@@ -108,3 +110,43 @@ def test_reset_makes_next_check_send_even_if_unchanged():
     sm.reset()
     sm.check_mode(50, 50)
     assert out.notes == [106, 106]
+
+
+# ── Quiet cue for an audio stall (design Q15) and SPACE repeats (Q21) ──
+
+def test_go_quiet_sends_space_once():
+    out = RecordingOutput()
+    sm = make_sound_mode(out)
+    sm.check_mode(AVG_FOR_MODE[2], AVG_FOR_MODE[0])
+    assert out.notes == [BASE_NOTES[(2, 0)] + DUAL_MODE_OFFSET]      # 82
+    assert sm.go_quiet() is True
+    assert out.notes[-1] == 106                                       # no dual-mode offset
+    assert (sm.low_mode, sm.high_mode) == (0, 0) and sm.dm_mode_label == 1
+    assert sm.go_quiet() is False
+    assert out.notes == [82, 106]
+
+
+def test_go_quiet_after_reset_sends():
+    out = RecordingOutput()
+    sm = make_sound_mode(out)
+    sm.reset()
+    assert sm.go_quiet() is True and out.notes == [106]
+
+    out = RecordingOutput()
+    sm = make_sound_mode(out, low=(0, 300, 500))
+    sm.check_mode(0, 0)
+    assert (sm.low_mode, sm.high_mode) == (1, 0)                      # why go_quiet() exists
+    assert sm.go_quiet() is True and out.notes[-1] == 106
+
+
+def test_only_the_space_cue_asks_the_port_not_to_repeat_it():
+    out = RecordingOutput()
+    sm = make_sound_mode(out)
+    for dm_on in (True, False):
+        sm.dm_on = dm_on
+        for (lm, hm) in BASE_NOTES:
+            sm.reset()
+            sm.check_mode(AVG_FOR_MODE[lm], AVG_FOR_MODE[hm])
+    assert len(out.notes) == 32
+    assert all(skip == (note == 106) for note, skip in zip(out.notes, out.skips, strict=True))
+    assert out.skips.count(True) == 2

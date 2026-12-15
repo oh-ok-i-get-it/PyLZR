@@ -30,7 +30,6 @@ class Tone(StrEnum):
     MODE   = 'mode'     # sound-mode change sent
     KEY    = 'key'      # keyboard note
     MUTED  = 'muted'    # settings changes
-    NOTICE = 'notice'   # heads-up, e.g. unimplemented feature
 
 
 _app_logger = logging.getLogger(LOGGER_NAME)
@@ -51,7 +50,7 @@ class ConsoleFormatter(logging.Formatter):
     """LOG_FORMAT lines, coloured with ANSI codes when `color` is true."""
 
     _TONE_COLORS  = {Tone.ON: txt.GREEN, Tone.OFF: txt.RED, Tone.MODE: txt.WHITE,
-                     Tone.KEY: txt.CYAN, Tone.NOTICE: txt.YELLOW}
+                     Tone.KEY: txt.CYAN}
     _LEVEL_COLORS = {logging.ERROR: txt.RED, logging.WARNING: txt.YELLOW}
 
     def __init__(self, color: bool):

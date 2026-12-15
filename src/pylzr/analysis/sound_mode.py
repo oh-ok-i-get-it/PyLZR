@@ -67,7 +67,9 @@ class SoundMode:
             mode_label = 2
 
         self.dm_mode_label = mode_label
-        self._output.press_note(note)
+        # ASSUMPTION(Q21): SPACE is never sent twice in a row on its own: the
+        # port skips it if it is already the last note (e.g. the emergency stop's)
+        self._output.press_note(note, skip_if_last=note == MIDI_SPACE_NOTE)
         log.info(f'SoundMode: LOW={lm} HIGH={hm} | DualMode={mode_label} | MIDI={note}',
                  extra={'tone': Tone.MODE})
 
@@ -82,6 +84,18 @@ class SoundMode:
         self.set_mode(low_avg, high_avg)
         if (self.low_mode, self.high_mode) != prev:
             self.update_mode()
+
+    def go_quiet(self) -> bool:
+        """The quiet cue (LOW 0 / HIGH 0: the SPACE note), as if the music had
+        stopped, unless that is already the mode. For when audio stops
+        arriving (docs/design/safety-phase.md Q15). Callers check `enabled`,
+        as for check_mode(). Returns True if the cue was issued (a MIDI port
+        whose last note is already SPACE skips it, Q21)."""
+        if (self.low_mode, self.high_mode) == (0, 0):
+            return False
+        self.low_mode = self.high_mode = 0
+        self.update_mode()
+        return True
 
     def advance_dm_counter(self):
         self._dm_count += 1

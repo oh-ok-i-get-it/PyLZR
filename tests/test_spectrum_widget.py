@@ -118,3 +118,15 @@ def test_gentle_smoothing_rises_at_once_and_falls_gradually():
     assert softened(spectrum(1e-3), spectrum(1e-1))[10] == pytest.approx(1e-1)
     fallen = softened(spectrum(1e-1), spectrum(1e-3))[10]
     assert fallen == pytest.approx(10 ** (-1 - _FALL_PER_FRAME))
+
+
+def test_building_a_spectrum_changes_no_global_plot_option(qapp):
+    """Global plot options are style.apply's job (audit I9)."""
+    import pyqtgraph as pg
+    saved = pg.getConfigOption('antialias')
+    pg.setConfigOptions(antialias=False)
+    try:
+        SpectrumWidget(BandLayout(2048, 44100))
+        assert pg.getConfigOption('antialias') is False
+    finally:
+        pg.setConfigOptions(antialias=saved)

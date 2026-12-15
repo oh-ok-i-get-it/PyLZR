@@ -6,9 +6,11 @@ from pylzr.core.output_switch import OutputSwitch
 class Recorder:
     def __init__(self):
         self.notes = []
+        self.skips = []      # skip_if_last per note
 
-    def press_note(self, note):
+    def press_note(self, note, *, skip_if_last=False):
         self.notes.append(note)
+        self.skips.append(skip_if_last)
 
 
 @pytest.fixture
@@ -67,3 +69,10 @@ def test_later_changes_to_the_given_dict_dont_leak_in(midi, dmx):
     outputs['DMX'] = dmx
     with pytest.raises(KeyError):
         switch.select('DMX')
+
+
+def test_skip_if_last_is_forwarded_to_the_active_output(switch, midi, dmx):
+    switch.press_note(106, skip_if_last=True)
+    switch.press_note(60)
+    assert list(zip(midi.notes, midi.skips, strict=True)) == [(106, True), (60, False)]
+    assert dmx.notes == []

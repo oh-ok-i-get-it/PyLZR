@@ -51,7 +51,6 @@ def shipped_data() -> Traversable:
 class _Candidate:
     """One file for a key, read or not."""
 
-    source: str                    # SHIPPED or YOURS
     label:  str                    # e.g. 'bindings/gruolin/rgb-beam-36ch.json (shipped)'
     path:   Path | None            # yours only: the file, in case it must be set aside
     value:  object
@@ -112,15 +111,14 @@ class FixtureLibrary:
         for key, candidates in self._candidates('profiles', read_profile).items():
             chosen = self._choose(candidates, lambda profile: profile)
             if chosen is not None:
-                profiles[key] = chosen[1]
+                profiles[key] = chosen
         self.profiles: Mapping[str, Profile] = MappingProxyType(profiles)
-        renderers, sources = {}, {}
+        renderers = {}
         for key, candidates in self._candidates('bindings', read_binding).items():
             chosen = self._choose(candidates, self._compile)
             if chosen is not None:
-                sources[key], renderers[key] = chosen
+                renderers[key] = chosen
         self.renderers: Mapping[str, Renderer] = MappingProxyType(renderers)
-        self._sources = sources
         self.vocabulary = self._load_own(VOCABULARY_FILE, lambda path: Vocabulary.from_json(read_file(path)),
                                          Vocabulary())
         self.patch = self._load_own(PATCH_FILE, read_patch, Patch())
@@ -138,19 +136,20 @@ class FixtureLibrary:
                     except FixtureError as e:
                         value, error = None, e
                     found.setdefault(key, []).append(
-                        _Candidate(source, label, Path(path) if source == YOURS else None, value, error))
+                        _Candidate(label, Path(path) if source == YOURS else None, value, error))
         return dict(sorted(found.items()))
 
-    def _choose(self, candidates: list['_Candidate'], use) -> tuple[str, object] | None:
-        """(source, use(value)) for the first candidate that reads and that
-        `use` accepts; the ones that failed before it become problems."""
+    def _choose(self, candidates: list['_Candidate'], use) -> object | None:
+        """use(value) for the first candidate that reads and that `use`
+        accepts (None if none does); the ones that failed before it become
+        problems."""
         failed: list[tuple[_Candidate, FixtureError]] = []
         chosen = None
         for candidate in candidates:
             try:
                 if candidate.error is not None:
                     raise candidate.error
-                chosen = candidate.source, use(candidate.value)
+                chosen = use(candidate.value)
                 break
             except FixtureError as e:
                 failed.append((candidate, e))
@@ -186,10 +185,6 @@ class FixtureLibrary:
     @property
     def problems(self) -> tuple[Problem, ...]:
         return tuple(self._problems)
-
-    def source(self, key: str) -> str:
-        """'yours' or 'shipped': where the fixture type in use came from."""
-        return self._sources[key]
 
     def types(self) -> list[tuple[str, str]]:
         """(key, name) of every usable fixture type, by name."""
@@ -230,5 +225,4 @@ class FixtureLibrary:
         renderer = Renderer(binding.resolve(profile))
         write_binding(self._target('bindings', *f'{binding.key}.json'.split('/')), binding)
         self.renderers = MappingProxyType({**self.renderers, binding.key: renderer})
-        self._sources[binding.key] = YOURS
         return renderer

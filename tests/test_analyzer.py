@@ -34,3 +34,11 @@ def test_changing_count_rate_discards_partial_window():
     assert analyzer.count_rate == 2
     assert analyzer.push(1.0, 1.0) is None
     assert analyzer.push(1.0, 1.0) == pytest.approx((1000.0, 10000.0))
+
+
+def test_reset_drops_the_partial_window():
+    analyzer = AudioAnalyzer(count_rate=4)
+    assert [analyzer.push(9.0, 9.0) for _ in range(3)] == [None, None, None]
+    analyzer.reset()
+    assert [analyzer.push(1.0, 0.5) for _ in range(3)] == [None, None, None]
+    assert analyzer.push(1.0, 0.5) == pytest.approx((1000.0, 5000.0))

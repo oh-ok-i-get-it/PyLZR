@@ -1,11 +1,14 @@
 """The reusable GUI building blocks (gui/widgets.py)."""
 
-from PyQt5.QtGui import QFont
-from PyQt5.QtWidgets import QHBoxLayout, QLabel
+import pytest
+from PyQt5.QtCore import QPoint, QPointF, Qt
+from PyQt5.QtGui import QFont, QWheelEvent
+from PyQt5.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QSlider, QSpinBox
 
 from pylzr.gui import panel_style, style, theme
 from pylzr.gui.widgets import (
-    Card, ElidedComboBox, IndicatorTile, PlainTextLabel, SectionTitle, ValueLabel, set_props,
+    Card, ElidedComboBox, ElidedLabel, IndicatorTile, PlainTextLabel, ProblemLine, SectionTitle, ValueLabel,
+    fill_combo, scroll_safe, scroll_safe_combo, select_data, set_props,
 )
 
 
@@ -73,7 +76,7 @@ def test_every_role_has_rules():
     rules = style.role_rules()
     for role in ('section', 'card', 'tile', 'value', 'status', 'sound-mode', 'toolbar-button', 'log', 'label',
                  'detail', 'readout', 'input', 'small-button', 'popover', 'divider', 'meter', 'clip',
-                 'warning'):
+                 'warning', 'problem', 'plain-scroll'):
         assert f'[role="{role}"]' in rules, role
     assert rules in style.stylesheet()
 
@@ -108,3 +111,142 @@ def test_elided_combo_shows_its_placeholder(qapp):
     combo.setFixedWidth(200)
     combo.show()
     assert combo.currentIndex() == -1 and combo.shown_text() == 'No devices found'
+
+
+def test_elided_label_shortens_only_what_does_not_fit(qapp):
+    text = 'bindings/acme/laser.json: mappings[3].segment: no capability of "Colour" covers 300'
+    label = ElidedLabel(text)
+    label.setFixedWidth(120)
+    label.show()
+    assert label.text() == text == label.toolTip()
+    assert label.shown_text().endswith('…') and len(label.shown_text()) < len(text)
+    assert label.minimumSizeHint().width() == 0                # never widens its row
+    label.setText('Short')
+    assert label.shown_text() == 'Short' == label.text()
+    label.setFixedWidth(2000)                                  # given room, the full text comes back
+    label.setText(text)
+    assert label.shown_text() == text
+
+
+def test_problem_line_is_an_amber_triangle_and_text(qapp):
+    line = ProblemLine('channels 30–65 overlap Laser L (1–36)')
+    assert line.text() == 'channels 30–65 overlap Laser L (1–36)'
+    assert line.label.property('role') == 'problem'
+    assert line.icon.pixmap() is not None and not line.icon.pixmap().isNull()
+    line.setText('x')
+    assert line.text() == 'x'
+
+
+# ── scroll_safe, fill_combo, select_data (I5, I6) ────────────────────────
+
+def wheel(widget, delta=120) -> QWheelEvent:
+    """A wheel step sent through Qt, as a real one would be (filters see it)."""
+    event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(0, delta), Qt.NoButton, Qt.NoModifier,
+                        Qt.NoScrollPhase, False)
+    QApplication.sendEvent(widget, event)
+    return event
+
+
+def control(kind):
+    """(a scroll_safe control in the middle of its range, its value)."""
+    if kind == 'slider':
+        widget = scroll_safe(QSlider(Qt.Horizontal))
+        widget.setRange(0, 100)
+        widget.setValue(50)
+        return widget, widget.value
+    if kind == 'combo':
+        widget = scroll_safe(ElidedComboBox())
+        widget.addItems(['first', 'second'])
+        widget.setCurrentIndex(1)                       # a wheel up moves it to the first
+        return widget, widget.currentIndex
+    widget = scroll_safe(QSpinBox())
+    widget.setRange(0, 100)
+    widget.setValue(50)
+    return widget, widget.value
+
+
+def captured(combo: QComboBox) -> list[int]:
+    got = []
+    combo.currentIndexChanged.connect(got.append)
+    return got
+
+
+@pytest.mark.parametrize('kind', ['slider', 'combo', 'spin'])
+def test_an_unfocused_control_lets_the_wheel_through(qapp, kind):
+    widget, value = control(kind)
+    before = value()
+    assert widget.focusPolicy() == Qt.StrongFocus
+    event = wheel(widget)
+    assert value() == before and not event.isAccepted()
+
+
+@pytest.mark.parametrize('kind', ['slider', 'combo', 'spin'])
+def test_a_focused_control_takes_the_wheel(qapp, monkeypatch, kind):
+    widget, value = control(kind)
+    before = value()
+    monkeypatch.setattr(widget, 'hasFocus', lambda: True)
+    wheel(widget)
+    assert value() != before
+
+
+def test_fill_combo_replaces_items_without_emitting(qapp):
+    combo = QComboBox()
+    combo.addItems(['old 1', 'old 2'])
+    got = captured(combo)
+    fill_combo(combo, [('A', 1), ('B', 2)], current=2)
+    assert [combo.itemText(i) for i in range(combo.count())] == ['A', 'B']
+    assert [combo.itemData(i) for i in range(combo.count())] == [1, 2]
+    assert combo.currentIndex() == 1 and got == [] and not combo.signalsBlocked()
+
+
+def test_fill_combo_selects_current_else_the_fallback(qapp):
+    combo = QComboBox()
+    items = [('A', 'a'), ('B', 'b'), ('C', 'c')]
+    fill_combo(combo, items, current='c')
+    assert combo.currentIndex() == 2
+    fill_combo(combo, items, current='gone', fallback_row=1)
+    assert combo.currentIndex() == 1
+    fill_combo(combo, items, current='gone')
+    assert combo.currentIndex() == -1
+    fill_combo(combo, items)
+    assert combo.currentIndex() == -1
+
+
+def test_fill_combo_cuts_long_names_only_when_asked(qapp):
+    combo = QComboBox()
+    fill_combo(combo, [('X' * 40, 1), ('Mic', 2)], max_chars=32)
+    assert combo.itemText(0) == 'X' * 30 + '…' and combo.itemData(0, Qt.ToolTipRole) == 'X' * 40
+    assert combo.itemText(1) == 'Mic' and combo.itemData(1, Qt.ToolTipRole) == 'Mic'
+    fill_combo(combo, [('X' * 40, 1)])
+    assert combo.itemText(0) == 'X' * 40 and combo.itemData(0, Qt.ToolTipRole) is None
+
+
+def test_select_data_emits_like_a_pick(qapp):
+    combo = QComboBox()
+    fill_combo(combo, [('A', 'a'), ('B', 'b')], fallback_row=0)
+    got = captured(combo)
+    select_data(combo, 'b')
+    select_data(combo, 'b')                             # unchanged: no second emit
+    select_data(combo, 'gone')                          # unknown: stays
+    assert got == [1] and combo.currentIndex() == 1
+
+
+def test_select_data_quietly_with_a_fallback(qapp):
+    combo = QComboBox()
+    fill_combo(combo, [('A', 'a'), ('B', 'b')], current='b')
+    got = captured(combo)
+    select_data(combo, 'a', quiet=True)
+    assert combo.currentIndex() == 0
+    select_data(combo, 'b', quiet=True)
+    select_data(combo, 'gone', fallback_row=0, quiet=True)
+    assert combo.currentIndex() == 0 and got == [] and not combo.signalsBlocked()
+
+
+def test_scroll_safe_combo_is_filled_and_scroll_safe(qapp):
+    combo = scroll_safe_combo([('A', 'a'), ('B', 'b')], 'What it does')
+    assert isinstance(combo, ElidedComboBox)
+    assert [combo.itemData(i) for i in range(combo.count())] == ['a', 'b']
+    assert combo.currentIndex() == 0 and combo.toolTip() == 'What it does'
+    assert combo.focusPolicy() == Qt.StrongFocus
+    assert not wheel(combo, -120).isAccepted() and combo.currentIndex() == 0
+    assert scroll_safe_combo().currentIndex() == -1

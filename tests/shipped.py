@@ -4,7 +4,7 @@ PyLZR would), for tests."""
 from functools import cache
 from importlib.resources import as_file, files
 
-from pylzr.fixtures import compile_fixture, read_binding, read_profile
+from pylzr.fixtures import PatternEntry, compile_fixture, read_binding, read_profile
 
 GRUOLIN = 'gruolin/rgb-beam-36ch'
 
@@ -24,6 +24,16 @@ def renderer(key: str = GRUOLIN):
     b = binding(key)
     with as_file(resource('profiles', f'{b.profile}.json')) as path:
         return compile_fixture(b, read_profile(path, b.profile))
+
+
+def tagged_gruolin():
+    """The Gruolin with two tagged patterns: 'tunnel 3' (group 64, number 15;
+    tunnel, energy 0.8) and 'calm line' (group 0, number 6; line)."""
+    base = renderer().resolved
+    library = base.binding.patterns.with_entry(
+        PatternEntry('tunnel 3', {'Pattern Group': 64, 'Pattern Selection': 15}, 'tunnel', {'energy': 0.8}))
+    library = library.with_entry(PatternEntry('calm line', {'Pattern Group': 0, 'Pattern Selection': 6}, 'line'))
+    return compile_fixture(base.binding.with_patterns(library), base.profile)
 
 
 def channels(**named: int) -> dict[int, int]:

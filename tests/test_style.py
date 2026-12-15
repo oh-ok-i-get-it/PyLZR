@@ -3,25 +3,10 @@ plot colours. apply() changes the shared QApplication, so the fixture puts
 everything back afterwards and other tests keep running unstyled."""
 
 import pyqtgraph as pg
-import pytest
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QFontDatabase, QPalette
 
 from pylzr.gui import style, theme
-
-
-@pytest.fixture
-def styled_app(qapp):
-    saved = (qapp.style().objectName(), qapp.palette(), qapp.font(), qapp.styleSheet(),
-             pg.getConfigOption('background'), pg.getConfigOption('foreground'))
-    style.apply(qapp)
-    yield qapp
-    name, palette, font, sheet, background, foreground = saved
-    qapp.setStyleSheet(sheet)
-    qapp.setStyle(name)
-    qapp.setPalette(palette)
-    qapp.setFont(font)
-    pg.setConfigOptions(background=background, foreground=foreground)
 
 
 def test_bundled_fonts_load(qapp):
@@ -151,3 +136,7 @@ def test_text_is_medium_weight_in_both_fonts(styled_app):
     db = QFontDatabase()
     for family in (theme.UI_FONT, theme.MONO_FONT):
         assert 'Medium' in db.styles(family), family
+
+
+def test_antialiasing_is_set_with_the_other_plot_options(styled_app):
+    assert pg.getConfigOption('antialias') is True

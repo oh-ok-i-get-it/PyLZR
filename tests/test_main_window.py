@@ -10,7 +10,11 @@ from PyQt5.QtCore import QEvent, QPoint, Qt
 from PyQt5.QtGui import QKeyEvent
 from PyQt5.QtWidgets import QApplication
 
-from helpers import note_messages, tone_chunks, wait_for_note_offs, wait_until
+from helpers import (
+    FakeClock, note_messages, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
+)
+from pylzr.gui.settings_panel import _IND_OFF, _IND_ON
+from pylzr.gui.settings_store import SettingsStore
 
 
 def log_text(harness):
@@ -214,3 +218,174 @@ def test_failed_rescan_shows_status(harness):
     harness.window.settings_panel._rescan_btn.click()
     assert harness.window.settings_panel._audio_val.text() == 'Rescan failed'
     assert 'Audio device rescan failed' in log_text(harness)
+
+
+# ── Audio stall (audit P4) ───────────────────────────────────────────────────
+
+def test_an_audio_stall_turns_the_dot_red_and_back(harness):
+    w = harness.window
+    clock = watch_with(w.engine, FakeClock())
+    stall(w.engine, clock)
+    sp = w.settings_panel
+    assert sp._audio_val.text() == 'No audio'
+    assert sp._audio_dot.styleSheet() == _IND_OFF
+    harness.feed(tone_chunks(1, (440, 1000)))
+    w.engine._check_audio()
+    assert sp._audio_val.text() == 'Fake Mic'
+    assert sp._audio_dot.styleSheet() == _IND_ON
+
+
+def test_an_audio_stall_sends_space_to_soundswitch(harness):
+    w = harness.window
+    clock = watch_with(w.engine, FakeClock())
+    harness.key(Qt.Key_Shift)                            # sound mode on
+    harness.feed(tone_chunks(20, (80, 400)))
+    assert note_ons()[-1] == [82, 112]
+    stall(w.engine, clock)
+    assert note_ons()[-1] == [106, 112]
+    wait_for_note_offs()
+
+
+def test_stall_warning_and_recovery_show_in_the_console(harness):
+    w = harness.window
+    assert w.settings_panel._log_combo.currentText() == 'Info'      # the console's default level
+    clock = watch_with(w.engine, FakeClock())
+    icons = w.log_panel._text.toHtml().count('pylzr-icon:triangle-alert')
+    stall(w.engine, clock)
+    text = log_text(harness)
+    assert 'no sound from "Fake Mic" for 2 s' in text
+    assert 'Check the audio interface' in text
+    assert 'click ↻ next to Device in Settings' in text
+    assert w.log_panel._text.toHtml().count('pylzr-icon:triangle-alert') == icons + 1
+    harness.feed(tone_chunks(1, (440, 1000)))
+    w.engine._check_audio()
+    assert '"Fake Mic" is sending sound again.' in log_text(harness)
+
+
+# ── No input device (P6) ─────────────────────────────────────────────────────
+
+def no_inputs():
+    """Only an output device: PortAudio has no input (call before making the window)."""
+    fake_pyaudio.devices[:] = [{'index': 0, 'name': 'Fake Speakers', 'maxInputChannels': 0}]
+
+
+def plug_in(name: str):
+    fake_pyaudio.devices.append({'index': len(fake_pyaudio.devices), 'name': name, 'maxInputChannels': 1})
+
+
+def device_list(w) -> list[str]:
+    combo = w.settings_panel._device_combo
+    return [combo.itemText(i) for i in range(combo.count())]
+
+
+def assert_no_input(w, reason: str):
+    sp = w.settings_panel
+    assert sp._audio_val.text() == 'No input device'
+    assert sp._audio_dot.styleSheet() == _IND_OFF
+    assert reason in sp._audio_val.toolTip()
+
+
+def test_window_opens_with_no_input_devices(make_window):
+    no_inputs()
+    harness = make_window()
+    w = harness.window
+    assert_no_input(w, 'no input devices found')
+    assert device_list(w) == []
+    assert w.settings_panel._device_combo.shown_text() == 'No devices found'
+    assert log_text(harness).count('Audio: no input device') == 1
+    harness.key(Qt.Key_Q)
+    wait_for_note_offs()
+    assert [73, 112] in note_ons()
+
+
+def test_window_opens_with_the_default_input_busy(make_window):
+    fake_pyaudio.fail_open.add(0)
+    harness = make_window()
+    w = harness.window
+    assert_no_input(w, 'Device unavailable')
+    assert 'Device unavailable' in log_text(harness)
+    assert device_list(w) == ['Fake Mic', 'Fake Line In']
+    assert w.settings_panel._device_combo.currentIndex() == -1
+
+
+def test_rescan_opens_a_device_plugged_in_later(make_window):
+    no_inputs()
+    harness = make_window()
+    w = harness.window
+    plug_in('Fake Mic')
+    w.settings_panel._rescan_btn.click()
+    sp = w.settings_panel
+    assert sp._audio_val.text() == 'Fake Mic' and sp._audio_dot.styleSheet() == _IND_ON
+    assert sp._device_combo.currentText() == 'Fake Mic'
+    harness.feed(tone_chunks(2, (440, 1000)))
+    assert len(harness.frames) == 2
+
+
+def test_choosing_a_device_from_no_input_opens_and_captures_it(make_window):
+    fake_pyaudio.fail_open.add(0)
+    harness = make_window()
+    w = harness.window
+    combo = w.settings_panel._device_combo
+    combo.setCurrentIndex(combo.findText('Fake Line In'))
+    assert w.settings_panel._audio_val.text() == 'Fake Line In'
+    assert w.settings_panel._audio_dot.styleSheet() == _IND_ON
+    harness.feed(tone_chunks(2, (440, 1000)))
+    assert len(harness.frames) == 2
+    assert w.store.get('audio/device') == 'Fake Line In'
+
+
+def test_no_stall_warning_without_an_input_device(make_window):
+    no_inputs()
+    harness = make_window()
+    w = harness.window
+    clock = watch_with(w.engine, FakeClock())
+    for _ in range(20):                                  # 5 s of checks
+        clock.advance(0.25)
+        w.engine._check_audio()
+    assert 'no sound from' not in log_text(harness)
+    assert w.settings_panel._audio_val.text() == 'No input device'
+    plug_in('Fake Mic')
+    w.settings_panel._rescan_btn.click()
+    stall(w.engine, clock)
+    assert w.settings_panel._audio_val.text() == 'No audio'
+
+
+def test_closing_from_no_input_releases_portaudio_and_the_fft_thread(make_window):
+    no_inputs()
+    harness = make_window()
+    w = harness.window
+    harness.close()
+    assert fake_pyaudio.instances[-1].terminated
+    wait_until(lambda: w.engine.fft_thread.isFinished())
+
+
+def test_a_start_with_no_input_keeps_the_saved_device(make_window):
+    store = SettingsStore()
+    store.set('audio/device', 'USB Interface')
+    store.flush()
+    no_inputs()
+    w = make_window().window
+    assert w.store.get('audio/device') == 'USB Interface'
+    plug_in('Fake Mic')
+    plug_in('USB Interface')
+    w.settings_panel._rescan_btn.click()
+    assert w.engine.audio.device_name == 'USB Interface'
+    assert w.settings_panel._audio_val.text() == 'USB Interface'
+    assert w.store.get('audio/device') == 'USB Interface'
+
+
+def test_reset_to_defaults_with_no_input_device(make_window):
+    no_inputs()
+    w = make_window().window
+    w.settings_panel._reset_btn.click()
+    assert_no_input(w, 'no input devices found')
+
+
+def test_failed_rescan_selects_no_device(harness):
+    fake_pyaudio.fail_open.add(0)
+    w = harness.window
+    w.settings_panel._rescan_btn.click()
+    assert w.settings_panel._audio_val.text() == 'Rescan failed'
+    assert 'Device unavailable' in w.settings_panel._audio_val.toolTip()
+    assert device_list(w) == ['Fake Mic', 'Fake Line In']
+    assert w.settings_panel._device_combo.currentIndex() == -1
