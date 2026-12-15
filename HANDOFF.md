@@ -2,16 +2,49 @@
 
 ## Current state
 
-Branch `hayden/components-pt3`. Tasks 1–7 are committed (Task 5 as `211618f`, Task 6 as `22d1942`, the Task 7
-plan as `f8a2e06`, Task 7 as `4db39f7`), the audit as `ffc3c35`.
+Branch `hayden/components-pt3`. Tasks 1–10 are committed (Task 7 as `4db39f7`, Task 8 as `39dfa7f`, Task 9 as
+`789f0e8`, Task 10 as `8acfb1f`), the audit as `ffc3c35`. D2 and D2.5 are done: the branch is v0.6.0.
 
-**Task 7 (P6, start without an input device) is committed as `4db39f7`.** Suite: 1451 passed (1428 + 23, as
-planned). That completes D2.5 (Tasks 1–7).
+**Task 11 (CI fixes: Python 3.11 and fresh Windows checkouts) is built, not committed.** Plan:
+`docs/plans/task-11-ci-fixes.md` (`cfe2f73`). Suite: 1535 passed (1533 + 2, as planned).
+
+What changed (Task 11), as in the plan's §2:
+- `fixtures/renderer.py`: `Render.patterns` defaults through `field(default_factory=lambda: MappingProxyType({}))`.
+  Python 3.11's dataclasses rejected the `MappingProxyType({})` default, so `pylzr.fixtures` couldn't be imported
+  there (36 collection errors).
+- `.gitattributes`: `*.json text eol=lf`. A fresh Windows checkout (autocrlf) gave the Gruolin binding CRLF, and
+  `test_the_file_is_in_canonical_form` compares it byte for byte with what PyLZR writes.
+- New `tests/test_portability.py` (2 tests): dataclass defaults are a constant, a tuple, a name or `field(…)`; every
+  tracked JSON file is `eol=lf` (skipped outside a git work tree).
+- In this working copy `tests/golden/pipeline.json` was CRLF (index LF). It was checked out again, so its content in
+  git is unchanged. `git add --renormalize .` stages nothing beyond the task's changes.
+
+Results (Task 11):
+- Both new tests failed before the fixes: #1 named only `renderer.py:88 Render.patterns`, and #2 listed all five
+  JSON files.
+- `pytest -q`: 1535 passed, three runs in a row (15.11 s, 15.40 s, 18.65 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- A fresh clone in the scratchpad, with the changes in a throwaway commit, run as CI does it
+  (`uv sync --locked --extra dev`, offscreen):
+  - 3.12: 1535 passed.
+  - 3.11: 1535 passed (uv's Python, kept in the scratchpad).
+  - Every JSON file is `w/lf`, and `uv lock --check` passes.
+  - The 3.11 venv's launcher is blocked by this machine's Application Control policy, so the 3.11 run used the base
+    interpreter with the venv's site-packages added by a `.pth` file inside the scratch install. `pytest.exe` is
+    blocked too; every run here used `python -m pytest`.
+- Regression table (plan §8.4, `scratchpad/regress11.py`): all caught.
+  - Line 88 put back: #1 fails on 3.12, and the 3.11 clone shows 36 collection errors.
+  - The `*.json` rule removed: #2 fails, and the clone's binding comes out `w/crlf` and fails the canonical-form
+    test.
+  - A `= dict()` default in a throwaway dataclass: #1 fails and names `Throwaway.things`.
+  - Every file was restored byte for byte.
+- **Still to check after your push:** every CI job on the PR (I can't see CI from here). Another machine's old
+  working copy may still have a CRLF binding until that file is checked out again.
 
 Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
 Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
 
-**Task 10 (component 12: docs, v0.6.0 and P13) is built, not committed.** Plan: `docs/plans/task-10-docs-v060.md`
+**Task 10 (component 12: docs, v0.6.0 and P13) is committed as `8acfb1f`.** Plan: `docs/plans/task-10-docs-v060.md`
 (`83aaecb`). Suite: 1533 passed (1526 − 1 + 8, as planned). This finishes D2 and D2.5: the branch is v0.6.0.
 
 What changed (Task 10), as in the plan's §2:
@@ -194,8 +227,9 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 10 (built, not committed; items 29–30 below), and decide Q28 (plan §10). After that: merging the branch
-as v0.6.0 is your call, then the D3 prep refactors in the order in `ROADMAP.md`.
+Review Task 11 (built, not committed), then push and check that every CI job on the PR passes. Still open from
+Task 10: decide Q28 (item 30 below). Once CI is green, merging the branch as v0.6.0 is your call. Then the D3 prep
+refactors, in the order in `ROADMAP.md`.
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
 marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).
@@ -222,7 +256,9 @@ prep refactors, in the order in `ROADMAP.md`.
 6. The deterministic SPACE test (7.5 #28) swaps the window's class for a subclass with a `_space_armed` property, to
    pause the first stop between reading and clearing the arm. It's the only way to stop a thread inside that
    one-statement test-and-clear without changing the production code for the test.
-7. Source and test files keep CRLF endings in the working tree; git normalises them (autocrlf).
+7. Source and test files keep CRLF endings in the working tree; git normalises them (autocrlf). The exception is
+   JSON files, which are LF in every checkout (`.gitattributes`): the canonical-form test compares the shipped
+   binding byte for byte.
 8. Task 4: `get_logger` is imported as `from ..core.app_logger import get_logger`, placed after the `..core` import
    block as the plan says (alphabetical before `..dmx`). Nothing else differed from the plan.
 9. Task 4, test #10 (`test_closing_right_after_a_change_writes_it_after_the_blackout`) counts all-zero DMX frames

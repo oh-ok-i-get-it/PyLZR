@@ -10,7 +10,7 @@ Design notes:
 
 Every task ends with:
 - `pytest -q`. Counts so far: 1318 tests before Task 3, 1391 after Task 5, 1428 after Task 6, 1451 after Task 7, 1476
-  after Task 8, 1526 after Task 9, 1533 after Task 10.
+  after Task 8, 1526 after Task 9, 1533 after Task 10, 1535 after Task 11.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 
@@ -403,7 +403,7 @@ built as its assumption: factual corrections only.
 
 ---
 
-## Task 11 — CI fixes: Python 3.11 and fresh Windows checkouts [mechanical]
+## Task 11 — CI fixes: Python 3.11 and fresh Windows checkouts [mechanical] — DONE
 
 **Plan:** `docs/plans/task-11-ci-fixes.md`. CI fails 5 of the 9 `test` jobs on the PR; `main` passes all of them.
 

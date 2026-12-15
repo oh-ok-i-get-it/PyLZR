@@ -29,7 +29,7 @@ Maintenance.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
@@ -85,7 +85,7 @@ class Render:
     values:      bytes
     unsupported: tuple[AttrKey, ...] = ()
     ignored:     tuple[AttrKey, ...] = ()
-    patterns:    Mapping[str, PatternEntry | None] = MappingProxyType({})
+    patterns:    Mapping[str, PatternEntry | None] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)

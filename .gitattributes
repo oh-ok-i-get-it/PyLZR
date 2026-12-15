@@ -1,3 +1,7 @@
 # Shell scripts must keep Unix line endings in every checkout (a CRLF copy
 # breaks bash), whatever each person's core.autocrlf setting is.
 *.sh text eol=lf
+
+# JSON files must keep LF in every checkout too: PyLZR writes them with LF,
+# and tests compare the shipped binding byte for byte with what it would save.
+*.json text eol=lf
