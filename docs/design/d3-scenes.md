@@ -1,62 +1,128 @@
 # Design: D3 scenes
 
+PLAN Tasks 15–21; in-depth plans `docs/plans/task-15-scene-file.md` onward. Updated 15 Dec 2026 while planning D3,
+for what D3 prep built (`core/cues.py`, `core/clock.py`, `App`, `DMXOutput.set_frame_source` / `set_cue_handler`).
+The changes:
+- **The dual cue has a key:** `L2H0D`.
+- **A binding's extras are checked in two places.** The file checks only their form. The player checks their kind,
+  per fixture, when it prepares a scene, and drops and reports a bad value, as it does an unsupported key. The note
+  said they were "validated at render → source failure → emergency stop", so a typo in content could stop the
+  output.
+- **`states` is keyed by `AttrKey`.** A pattern request has a JSON form.
+- **`go(scene)` takes no time.** `on_cue` has no `FrameTime`, so a change starts at the next `frame(t)`.
+- **The player zeros channels it wrote that are no longer patched.**
+- **`App` blacks the player out on leaving DMX mode,** so the base layer isn't still lit on the next `start()`. It
+  resets sound mode on entering DMX mode, so the current mode's scene plays.
+- **"Dark" in content is the `blackout` event in a state,** and a book you haven't saved starts with a Blackout scene
+  on the quiet cue and SPACE (Q46, new).
+- **The open questions continue the global numbering** (Q40–Q45, then Q46).
+
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
-and the keyboard drive the laser directly in DMX mode. Several fixtures: a scene state for `*` applies to every usable
-fixture; a named fixture's state overrides it. The `blackout` event. Simple timed fades between scenes (continuous and
-bipolar attributes interpolate; options, patterns and power switch at the start). Out of scope: timelines (D6),
-sound-driven modulation inside a scene (D4), a scene *editor* beyond "capture what the Attributes tab shows", pattern
-fallbacks (D5), MIDI-mode behaviour (unchanged).
+and the keyboard drive the laser directly in DMX mode.
+- **Several fixtures:** a scene state for `*` applies to every usable fixture, and a named fixture's state overrides
+  it key by key.
+- **The `blackout` event.**
+- **Simple timed fades between scenes:** continuous and bipolar attributes interpolate; options, patterns, power and
+  events switch at the start.
+
+Out of scope:
+- timelines (D6);
+- sound-driven modulation inside a scene (D4);
+- a scene *editor* beyond "capture what the Attributes tab shows";
+- pattern fallbacks (D5);
+- MIDI-mode behaviour (unchanged).
 
 ## Interfaces
 ```python
 # src/pylzr/fixtures/scenes.py  (pure; same rules as patch.py: versioned, strict, atomic)
+def cue_key(cue: Cue) -> str                     # 'L2H0' (ModeCue low 2 high 0), 'L2H0D' (dual), 'K17' (KeyCue)
+def parse_cue_key(text: str) -> Cue              # canonical spelling only; ValueError
+CUE_KEYS: tuple[str, ...]                        # all 79 in canonical order: modes (plain, dual), then keys
+
 @dataclass(frozen=True)
 class Scene:
     name:   str                                  # 1–MAX_NAME chars, unique ignoring case
-    states: Mapping[str, Mapping[str, Any]]      # target ('*' or fixture name) → {'size': 0.5, 'pos_x@b': -0.2, …}
-    fade:   float = 0.0                          # seconds; 0 = cut
-    def state_for(self, fixture: str) -> dict[AttrKey, Any]     # '*' merged with the fixture's own entries
+    states: Mapping[str, Mapping[AttrKey, Any]]  # target ('*' or fixture name) → {AttrKey('size'): 0.5, …}
+    fade:   float = 0.0                          # seconds, 0–MAX_FADE (60); 0 = cut
+    def state_for(self, fixture: str) -> dict[AttrKey, Any]     # '*' with the fixture's own entries over it
 
 @dataclass(frozen=True)
 class SceneBook:                                 # scenes.json
     scenes:  tuple[Scene, ...]
-    cues:    Mapping[str, str]                   # cue key → scene name; keys 'L2H0' (ModeCue low 2 high 0), 'K17' (KeyCue)
+    cues:    Mapping[str, str]                   # cue key → scene name, in CUE_KEYS order
     def scene(self, name: str) -> Scene | None
-    def for_cue(self, cue: Cue) -> Scene | None
-    def with_scene(self, scene, replacing=None) -> 'SceneBook'; def without(self, name); def with_cue(self, key, name)
+    def for_cue(self, cue: Cue) -> Scene | None  # a dual cue with no scene falls back to its plain cue's (Q41)
+    def with_scene(self, scene, replacing=None) -> 'SceneBook'; def without(self, name); def with_cue(self, cue, name)
 
-def cue_key(cue: Cue) -> str                     # the stable text form used in the file
 def load_scenes(data) -> SceneBook; read_scenes(path); write_scenes(path, book)
+STARTER: SceneBook                               # 'Blackout' ({'*': {blackout: True}}) on L0H0 and K46 (Q46)
 
 # src/pylzr/fixtures/library.py
 class FixtureLibrary:
-    scenes: SceneBook                            # loaded like patch/vocabulary (missing → empty, unreadable → problem)
+    scenes: SceneBook                            # your scenes.json; missing or unreadable → STARTER (unreadable: a problem)
     def save_scenes(self, book: SceneBook) -> None
 
 # src/pylzr/show/player.py  (Qt-free; drives the frame source)
 class ScenePlayer:
     def __init__(self, rig: Rig, book: SceneBook)
     def set_rig(self, rig: Rig) -> None;  def set_book(self, book: SceneBook) -> None
-    def go(self, scene: Scene, at: FrameTime) -> None      # start a fade from the current rendered state
-    def blackout(self, at: FrameTime) -> None               # 'blackout' event: dark now, fade state cleared
-    def on_cue(self, cue: Cue) -> None                      # book.for_cue → go(); unknown → hold (logged at DEBUG once per key)
+    def go(self, scene: Scene) -> None           # starts at the next frame(t): a cut, or (Task 18) a fade from the look shown
+    def blackout(self) -> None                   # dark at the next frame, scene and fade forgotten
+    def on_cue(self, cue: Cue) -> None           # book.for_cue → go(); unknown → hold (logged at DEBUG once per key)
     def frame(self, t: FrameTime) -> Mapping[int, int] | None   # the FrameSource: None while static and unchanged
     @property
     def current(self) -> Scene | None; def unsupported(self) -> Mapping[str, tuple[AttrKey, ...]]   # per fixture, for the UI
 ```
-Ownership: `App` creates the player, installs `player.frame` as the DMX frame source and `player.on_cue` as the DMX
-cue handler, and calls `set_rig`/`set_book` on `fixtures_changed`. GUI: a Scenes tab in the tester window (capture
-the Attributes tab's state as a scene, rename, set fade, delete) and a cue grid (4×4 mode cells + the key row) in
-Settings → DMX or the tester. The tester's override layer still wins over a playing scene (testing a fixture while a
-show runs).
+
+The file's JSON form (written by `to_json`, read by `load_scenes`):
+```json
+{"version": 1,
+ "scenes": [{"name": "Red tunnel", "fade": 0.5,
+             "states": {"*": {"power": "on", "pattern": {"category": "tunnel", "scales": {"energy": 0.8}}},
+                        "Laser R": {"color": "blue"}}}],
+ "cues": {"L2H0": "Red tunnel"}}
+```
+A pattern request is `{"category": …, "scales": {…}}` or `{"entry": …}`.
+
+What the file checks and what the player checks:
+- **The file:** core values by kind (`size` 2 is refused); `x_` extras only by form (an option name, a number, `true`
+  or a pattern request).
+- **The player** (`ScenePlayer`, when it prepares a scene for a rig), per fixture:
+  - drops keys the fixture doesn't support;
+  - drops extras whose value doesn't fit that fixture's attribute;
+  - lists both in `unsupported()`.
+
+  So `frame()` never fails on content.
+
+**`blackout: true`** in a fixture's state renders it as all its channels at 0, the same dark that `DMXOutput`'s
+blackout sends.
+
+**Ownership:**
+- `App` creates the player, installs `player.frame` as the DMX frame source and `player.on_cue` as the DMX cue handler
+  (`DMXOutput.set_frame_source`, `set_cue_handler`), and calls `set_rig`/`set_book` in `_fixtures_changed`.
+- On leaving DMX mode, `App` calls `player.blackout()`.
+- On entering DMX mode with sound mode on, `App` resets sound mode, so the current mode's cue goes out again at the
+  next averaging window.
+
+**GUI:**
+- A Scenes tab in the tester window (Q43). It captures the Attributes tab's state as a scene, and renames, sets the
+  fade, deletes and tries scenes.
+- A cue grid in the same tab: 4×4 mode cells with a dual toggle, and the 48 keys.
+- A Blackout button.
+- The tester's override layer still wins over a playing scene (testing a fixture while a show runs).
 
 ## Threading / timing
-`on_cue` and `frame` run on the GUI thread today (cue from `_on_spectrum`, frame from `_tick`). `go()` stores
-`(from_render, to_state, t0, fade)` per fixture; `frame(t)` renders each fixture once per tick while a fade runs
-(0.085 ms each measured), then returns `None` until the next `go()`. Interpolation is in attribute space (0..1 /
-−1..1), then rendered, so binding limits and safety hold at every intermediate frame. Deadline: the source budget from
-`frame-clock.md` (10 ms) covers ~50 fixtures; a fade never allocates per frame beyond the render.
+`on_cue` and `frame` run on the GUI thread today (the cue from `_on_spectrum`, the frame from `_tick`).
+- `go()` records the scene. The next `frame(t)` starts the change at `t`, storing `(from_state, to_state, t0, fade)`
+  per fixture. `from_state` is the attribute state being shown, so a cue mid-fade starts from where the fade is.
+- `frame(t)` renders each fixture once per tick while a fade runs (0.085 ms each, measured), then returns `None`
+  until the next change.
+- Interpolation is in attribute space (0..1 / −1..1), then rendered, so binding limits and safety hold at every
+  intermediate frame.
+- The deadline is the source budget from `frame-clock.md` (10 ms), which covers about 50 fixtures. A fade allocates
+  nothing per frame beyond the render.
+
 After D4 moves cues to the analysis thread, `on_cue` must become a queued call onto the thread that owns the player
 (GUI, or the output thread): the player is single-threaded by design.
 
@@ -64,42 +130,50 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
 | Failure | Safe state |
 |---|---|
 | Scene names a fixture not in the patch, or an attribute the fixture lacks | skipped and reported in `unsupported`, never an error (renderer's portability rule) |
-| Scene has a wrong value (e.g. size 2) | refused at load/save (`Scene.__post_init__` validates against `CORE` kinds); a binding extra it can't check is validated at render → source failure → emergency stop after 3 (a bug, not a user error) |
+| Scene has a wrong core value (e.g. size 2) | refused at load/save (`Scene.__post_init__`): the file is listed as a problem and the starter book is used |
+| A binding extra whose value doesn't fit that fixture (e.g. `x_bright_scan: 'fast'`) | dropped when the player prepares the scene, reported in `unsupported`, logged once; the rest of the scene plays |
+| Rendering still raises (a bug, not content) | a source failure: the look holds, and 3 in a row → emergency stop (`frame-clock.md`) |
 | Cue with no scene | hold the current look; logged once per cue key |
-| Fixture with a patch problem | not rendered (Rig skips it), shown in the Fixtures list as today |
-| `scenes.json` unreadable | empty book, problem listed, app runs; saving sets the bad file aside (library rule) |
-| Leaving DMX mode / closing | blackout as today; the player's fade state is cleared on `blackout()` |
+| Fixture with a patch problem | not rendered (Rig skips it), shown in the Fixtures list as today; channels the player wrote for it before go to 0 once |
+| `scenes.json` unreadable | starter book, problem listed, app runs; saving sets the bad file aside (library rule) |
+| Leaving DMX mode / closing | blackout as today; `App` calls `player.blackout()`, so the base layer is dark on the next `start()` |
+| Audio stall in DMX mode | sound mode's quiet cue → the quiet cue's scene (Q45); the starter book maps it to Blackout |
 
 ## Migration (each step leaves the app working)
-1. `fixtures/scenes.py` with load/save and `cue_key`; `FixtureLibrary.scenes/save_scenes` (`library.py:124-126, 213-215`
-   pattern); architecture test unchanged (still pure).
-2. `show/player.py` with cut-only `go()` and `frame()`; golden test of a two-fixture scenario → exact frames.
-3. `App` installs the source and the cue handler (`DMXOutput.set_frame_source`, `set_cue_handler`); keyboard and sound
-   mode now light the laser in DMX mode with a hand-written `scenes.json`. Hardware check here.
-4. Fades (interpolate in attribute space; `fade` per scene).
-5. GUI: Scenes tab (capture from `AttributeTester.state()`/`raw_patterns()`, `attribute_tester.py:782-790`), cue grid,
-   `blackout` button/key.
-6. README section; v0.7.0.
+1. `fixtures/scenes.py` with load/save and `cue_key`; `FixtureLibrary.scenes/save_scenes` (the `patch.json` pattern in
+   `library.py`); the architecture test allows only `core.cues`/`core.clock` from outside `fixtures/`. PLAN Task 15.
+2. `show/player.py` with cut-only `go()` and `frame()`; a golden test of a two-fixture scenario → exact frames.
+   PLAN Task 16.
+3. `App` installs the source and the cue handler; the keyboard and sound mode now light the laser in DMX mode with a
+   hand-written `scenes.json`. Hardware check here. Q45 decided first. PLAN Task 17.
+4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18.
+5. GUI, in two tasks:
+   - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19;
+   - the cue grid and the Blackout button, PLAN Task 20.
+6. README section; v0.7.0. PLAN Task 21.
 
 ## Tests
-CI: scene file round trip and every validation error; `for_cue` keys; player golden frames for cut and fade (injected
-`FrameTime`s, exact bytes at t = 0, mid, end); `*` + override merge; unsupported reporting; cue with no scene holds;
-window tests: a `ModeCue` in DMX mode changes the frame, in MIDI mode changes nothing. Hardware: two Gruolins, a cue
-grid of four scenes, fades look right, the tester still overrides, blackout from the keyboard.
+CI:
+- the scene file's round trip and every validation error; `for_cue` keys, including the dual fallback;
+- player golden frames for cut and fade (injected `FrameTime`s, exact bytes at t = 0, mid, end);
+- `*` + override merge; unsupported reporting, including a bad extra; a cue with no scene holds; a removed fixture's
+  channels go to 0;
+- window tests: a `ModeCue` in DMX mode changes the frame, and in MIDI mode changes nothing.
+
+Hardware: two Gruolins, a cue grid of four scenes, fades look right, the tester still overrides, blackout from the
+keyboard.
 
 ## Dependencies
 Cue abstraction (cue keys), app object (ownership), frame clock (source + time). The safety phase's stop handles
 source failures.
 
-## Open questions
-- **Q1.** Fades in D3, or cut-only first and fades with D4? (Fades are where the frame clock earns its keep.)
-- **Q2.** Cue grid scope: only the 16 mode cells + dual (32 looks), or also the 48 keyboard keys? (Cue Q1.)
-- **Q3.** Per-layer scenes: is a scene always both layers, or can it leave a layer untouched (today "unset" means the
-  fixture's default, and for `pattern` it means dark)?
-- **Q4.** Where scenes are edited: a tab in the tester window (reuses the Attributes grid) or a new window?
-- **Q5.** Should a scene remember raw (untagged) patterns, or only tagged requests? Raw ties a scene to one laser.
-- **Q6.** What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet
-  scene (the LOW 0 / HIGH 0 cue's scene, which is what D2.5 Task 6's quiet cue would reach through the cue→scene map
-  unchanged), or black out? Until D3, DMX content doesn't follow cues, so a stall changes nothing in DMX
-  (`safety-phase.md` Q15). Decide before D3's playback step, since an unattended show with a dead microphone is the
-  case it is for.
+## Open questions (assumptions until you decide)
+| Q | Question | Built as | Alternative | Affects |
+|---|---|---|---|---|
+| Q40 (was Q1) | Fades in D3, or cut-only first and fades with D4? (Fades are where the frame clock earns its keep.) | In D3, as their own task after cut playback works | fades with D4 (drop Task 18) | Task 18 |
+| Q41 (was Q2) | Cue grid scope: only the 16 mode cells + dual, or also the 48 keyboard keys? (Cue Q29.) | All 79 cues can have scenes. A dual cue with no scene of its own plays its plain cue's, so 16 cells cover sound mode | only mode cues; or dual always separate | Tasks 15, 20 |
+| Q42 (was Q3) | Per-layer scenes: is a scene always both layers, or can it leave a layer untouched (today "unset" means the fixture's default, and for `pattern` it means dark)? | Always a whole look: unset is the fixture's default | a "keep" marker per layer, merged with the previous scene | Tasks 15, 16 |
+| Q43 (was Q4) | Where scenes are edited: a tab in the tester window (reuses the Attributes grid) or a new window? And the cue grid: Settings → DMX or the tester? | Both in a Scenes tab in the tester window | a new window; the grid in Settings → DMX | Tasks 19, 20 |
+| Q44 (was Q5) | Should a scene remember raw (untagged) patterns, or only tagged requests? Raw ties a scene to one laser. | Only requests (content speaks only attributes); capture asks you to tag a raw pattern first | raw values per scene | Tasks 15, 19 |
+| Q45 (was Q6) | What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet scene (the LOW 0 / HIGH 0 cue's scene, which D2.5 Task 6's quiet cue reaches through the cue→scene map unchanged), or black out? An unattended show with a dead microphone is the case it is for (`safety-phase.md` Q15). | **To decide before Task 17.** Proposed: the quiet scene, with no new code; with no quiet scene the look holds. With Q46's starter book that is a blackout | hold always; black out always (a stall-specific rule) | Task 17 |
+| Q46 (new) | How is "dark" written in content, and what does a book you haven't saved hold? | `"blackout": true` in a state (the core event attribute), rendered as the fixture's channels at 0. The starter book is a "Blackout" scene on the quiet cue and SPACE, as SPACE is SoundSwitch's blackout look over MIDI | a reserved cue target instead of a scene; an empty starter book | Tasks 15, 16, 17 |

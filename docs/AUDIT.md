@@ -18,26 +18,26 @@ suggested order of attack.
 | P1 | Exception hook and emergency stop | adopted | ROADMAP D2.5; PLAN task 3; `docs/design/safety-phase.md`; `docs/plans/task-3-emergency-stop.md` | done (`efa64b9`, review follow-up `c5a2601`) | 3 |
 | P2 | Blackout before anything that can block on exit | adopted | ROADMAP D2.5; PLAN task 1; `safety-phase.md` | done (`fdf17d1`) | 1 |
 | P3 | Send the blackout three times | adopted | ROADMAP D2.5; PLAN task 2; `safety-phase.md` (Q5 assumption) | done (`25e92de`) | 2 |
-| P4 | Detect an audio stall | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 6; `safety-phase.md` (Q15–Q20 decided, Q21 SPACE rule an assumption); `docs/plans/task-6-audio-stall.md`; answers `d4-dynamic-sound-mode.md` Q4; stall in DMX once scenes exist: `d3-scenes.md` Q6 | done (`22d1942`; Q21 still an assumption) | 6 |
+| P4 | Detect an audio stall | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 6; `safety-phase.md` (Q15–Q20 decided, Q21 SPACE rule an assumption); `docs/plans/task-6-audio-stall.md`; answers `d4-dynamic-sound-mode.md` Q4; stall in DMX once scenes exist: `d3-scenes.md` Q45 (was Q6; decide before PLAN task 17) | done (`22d1942`; Q21 still an assumption) | 6 |
 | P5 | Debounced settings writes | adopted | ROADMAP D2.5; PLAN task 4; `safety-phase.md`; `docs/plans/task-4-debounced-settings.md` | done (`37c8dc0`) | 4 |
 | P6 | Start without an input device | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 7; `safety-phase.md` (Q20 decided, Q22 saved-device fallback an assumption); `docs/plans/task-7-no-input-device.md`; `app-object.md` failure modes | done (`4db39f7`; Q22 still an assumption) | 7 |
 | P7 | Cue logic before display redraws | adopted | ROADMAP D2.5; PLAN task 5; `safety-phase.md` | done (`211618f`) | 5 |
 | P8 | Bound the chunk queue | folded in | ROADMAP D4 (with I1); `d4-dynamic-sound-mode.md` migration step 1 (queue bound in the analysis worker, as I1 supersedes it) | planned | 8 |
 | P9 | Commit the roadmap | adopted | `ROADMAP.md` | done (`27823d5`) | 10 |
 | P10 | Cache the fixture library per file | folded in | ROADMAP "Folded into other work": with D5 (second laser), earlier only if the Settings reload becomes noticeable | planned | 19 |
-| P11 | Stop the discovery drain timer when idle | folded in | ROADMAP "Folded into other work": D3 prep 2 (app object); PLAN task 13; `docs/plans/task-13-app-object.md`; `NodeDiscovery.set_watching` / `_update_drain`, on in DMX mode (`App._apply_control_mode`) | done (commit pending review) | 19 |
+| P11 | Stop the discovery drain timer when idle | folded in | ROADMAP "Folded into other work": D3 prep 2 (app object); PLAN task 13; `docs/plans/task-13-app-object.md`; `NodeDiscovery.set_watching` / `_update_drain`, on in DMX mode (`App._apply_control_mode`) | done (`7a4bbdb`) | 19 |
 | P12 | PyQt6 spike | adopted | ROADMAP "PyQt6 spike (before D6)" | planned | 20 |
 | P13 | Remove code used only by tests | folded in | ROADMAP "Folded into other work"; PLAN task 10; `docs/plans/task-10-docs-v060.md` (all five still unused after component 11, so all removed; `_Candidate.source` went too) | done (`8acfb1f`) | 18 |
 | I1 | Analysis worker thread | folded in | ROADMAP D4 (first component); `d4-dynamic-sound-mode.md` | planned | 14 |
 | I2 | Cue abstraction | adopted | ROADMAP D3 prep 1; PLAN task 12; `docs/design/cue-abstraction.md` (updated for D2.5's Q21; Q29, Q30 assumptions, Q31 decided); `docs/plans/task-12-cues.md` | done (`fb86399`) | 11 |
-| I3 | Non-GUI app object | adopted | ROADMAP D3 prep 2; PLAN task 13; `docs/design/app-object.md` (Q32–Q35 assumptions; startup log and `settings_applied` added); `docs/plans/task-13-app-object.md`; `src/pylzr/app.py`, `tests/test_app.py` | done (commit pending review) | 12 |
-| I4 | Pull-model frame clock | adopted | ROADMAP D3 prep 3; PLAN task 14; `docs/design/frame-clock.md` (Q36–Q39 assumptions; the clock moved to `core/clock.py`); `docs/plans/task-14-frame-clock.md`; `core/clock.py`, `DMXOutput.set_frame_source` | done (commit pending review) | 13 |
+| I3 | Non-GUI app object | adopted | ROADMAP D3 prep 2; PLAN task 13; `docs/design/app-object.md` (Q32–Q35 assumptions; startup log and `settings_applied` added); `docs/plans/task-13-app-object.md`; `src/pylzr/app.py`, `tests/test_app.py` | done (`7a4bbdb`) | 12 |
+| I4 | Pull-model frame clock | adopted | ROADMAP D3 prep 3; PLAN task 14; `docs/design/frame-clock.md` (Q36–Q39 assumptions; the clock moved to `core/clock.py`); `docs/plans/task-14-frame-clock.md`; `core/clock.py`, `DMXOutput.set_frame_source` | done (`4bd741f`) | 13 |
 | I5 | Split `_PatternCell` out of the tester | adopted | ROADMAP D2 remainder: component 11, part 1; PLAN task 8; `docs/design/d2-patterns-tab.md`; `docs/plans/task-8-pattern-cell.md` (also splits out `RawPatternPicker` for the Patterns tab) | done (`39dfa7f`) | 9 |
 | I6 | One combo helper, `ElidedLabel` for status details | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` (status details capped at 120 px: a long audio name is clipped mid-letter today) | done (`39dfa7f`) | 17 |
 | I7 | 1024-sample hop, 2048-sample window | folded in | ROADMAP D4 (second component); `d4-dynamic-sound-mode.md` | planned | 15 |
 | I8 | Benchmarks behind `PYLZR_BENCH=1` | adopted | ROADMAP D4 (first, before I1 and I7, so they're measured); `d4-dynamic-sound-mode.md` migration step 0 | planned | 16 |
 | I9 | Move the pyqtgraph antialias option to `style.apply` | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` | done (`39dfa7f`) | 17 |
-| I10 | Build `library.rig()` once per `_show_fixtures` | folded in | I3: ROADMAP D3 prep 2; PLAN task 13; `app-object.md` migration step 2; `docs/plans/task-13-app-object.md`; `MainWindow._show_fixtures` (the `fixtures_changed` slot) | done (commit pending review) | 17 |
+| I10 | Build `library.rig()` once per `_show_fixtures` | folded in | I3: ROADMAP D3 prep 2; PLAN task 13; `app-object.md` migration step 2; `docs/plans/task-13-app-object.md`; `MainWindow._show_fixtures` (the `fixtures_changed` slot) | done (`7a4bbdb`) | 17 |
 
 Items from section 5 (Plan changes) that are not P or I items:
 
@@ -46,7 +46,7 @@ Items from section 5 (Plan changes) that are not P or I items:
 | 1 | Insert D2.5 before component 11 | adopted for P1, P2, P3, P5, P7, P4, P6; P8 folded into D4 | ROADMAP D2.5; PLAN tasks 1–7 | done: tasks 1–7 (last: `4db39f7`) |
 | 2 | Component 11: do I5 first; CR011R DMX-loss hardware check | adopted (I5 is component 11 part 1) | PLAN "After task 7" (hardware check), tasks 8 (I5) and 9 (Patterns tab); `docs/design/d2-patterns-tab.md`; ROADMAP D2 remainder and D2.5 | part 1 done (task 8, `39dfa7f`); part 2 done (task 9, `789f0e8`); hardware checks open |
 | 3 | Component 12 adds `docs/ROADMAP.md` | adopted | `ROADMAP.md`; the README's Creator's Commentary points at it (task 10) | done (`27823d5`; README pointer: `8acfb1f`) |
-| 4 | D3 prep first: I2, I3, I4 | adopted | ROADMAP D3 prep; PLAN tasks 12–14 | planned |
+| 4 | D3 prep first: I2, I3, I4 | adopted | ROADMAP D3 prep; PLAN tasks 12–14 (`git show 1542541:PLAN.md`) | done (merged as PR #21, `1542541`) |
 | 5 | D4 starts with I1 and I7 | adopted, with I8 before them | ROADMAP D4 | planned |
 | 6 | Order D3, D4, D6, D5 | adopted | ROADMAP | done in the roadmap |
 | 7 | Cut the C++ rewrite | adopted (won't do the rewrite) | ROADMAP "Cut" | done |

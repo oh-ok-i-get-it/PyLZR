@@ -2,12 +2,37 @@
 
 ## Current state
 
-Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
-(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`, and the
-Task 13 plan as `91b9631`.
+Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
+Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026).
 
-**Task 14 (the pull-model frame clock, I4) is built, not committed.** Its plan was committed as `da558bc`
-(`docs/plans/task-14-frame-clock.md`). Suite: 1658 passed (1621 + 37, as planned). With it, D3 prep is done.
+**D3 is planned, not started (this planning step, not committed yet).**
+- `PLAN.md`, rewritten: Tasks 15–21, D3's six migration steps (the GUI in two tasks). The D3 prep plan is in
+  `git show 1542541:PLAN.md`.
+- `docs/plans/task-15-scene-file.md`: the in-depth plan for Task 15 (`scenes.json`, +74 tests → 1732). Tasks 16–21
+  get theirs when they start.
+- `docs/design/d3-scenes.md`, brought up to date with D3 prep as built and with what reading the code turned up:
+  - the dual cue's key `L2H0D`;
+  - extras checked by form in the file and by kind in the player, so content can't trigger the emergency stop;
+  - `go(scene)` without a time;
+  - the player zeros channels that are no longer patched;
+  - `App` blacks the player out on leaving DMX mode and resets sound mode on entering it;
+  - "dark" written as `"blackout": true`, with a starter book (Q46, new);
+  - the questions renumbered Q40–Q45.
+- `docs/AUDIT.md`:
+  - P11, I3 and I10 give `7a4bbdb`, and I4 gives `4bd741f` (they said "commit pending review");
+  - plan change 4 (D3 prep first) is done;
+  - P4 points at Q45.
+- `ROADMAP.md`: D3 prep merged; D3 names its tasks. `safety-phase.md` Q15 points at Q45.
+
+To decide (questions in `docs/design/d3-scenes.md`):
+- **Q45, before Task 17:** what an audio stall does in DMX mode. Proposed: the quiet cue's scene (no new code). With
+  no quiet scene the look holds; with the starter book (Q46) it is a blackout.
+- Built as assumptions in Task 15: Q41 (all 79 cues; a dual cue falls back to its plain one), Q42 (a scene is a whole
+  look), Q44 (no raw patterns), Q46 (`"blackout": true`; the starter book maps the quiet cue and SPACE to Blackout).
+- Later tasks: Q40 (fades in D3: Task 18), Q43 (the Scenes tab and the cue grid in the tester: Tasks 19–20).
+
+**Task 14 (the pull-model frame clock, I4) is committed as `4bd741f`** and merged with PR #21. Its plan:
+`da558bc` (`docs/plans/task-14-frame-clock.md`). Suite: 1658 passed (1621 + 37, as planned). With it, D3 prep is done.
 
 What changed (Task 14), as in the plan's §2:
 - New `core/clock.py` (pure): `FrameTime(seconds, frame, dt)`, `FrameClock` (`now` injectable; `seconds` never goes
@@ -364,9 +389,8 @@ Results (Task 3):
 
 ## Next task
 
-Review and commit Task 14. D3 prep is then done: merging `hayden/scenes-prep-refactors` is your call. Then D3
-(`docs/design/d3-scenes.md`): its Q6 (what an audio stall does in DMX mode once scenes drive the laser) must be
-decided before its playback step. Still open:
+Review and commit the D3 planning step, then build Task 15 (`docs/plans/task-15-scene-file.md`). Q45 must be
+decided before Task 17. Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
 - Q36–Q39 (Task 14, `docs/design/frame-clock.md`);

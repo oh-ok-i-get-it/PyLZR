@@ -300,7 +300,7 @@ None. `app-object.md` later moves the registration into the app object and forwa
   stall is a known outside condition that should end by itself when audio returns; the quiet cue is exactly what real
   silence would send, so the operator's quiet look applies; and DMX content isn't cue-driven yet (the tester's
   override layer is the only DMX content, and someone testing the laser with no microphone mustn't be blacked out).
-  After D3 the quiet cue reaches DMX through the cue→scene map; what a stall should do then is `d3-scenes.md` Q6.
+  After D3 the quiet cue reaches DMX through the cue→scene map; what a stall should do then is `d3-scenes.md` Q45 (was Q6).
 - **Q16.** How long is a stall? **Decided: `STALL_TIMEOUT_S = 2.0`** (43 missing chunks, two averaging windows at
   the default rate), **checked every `STALL_CHECK_MS = 250`**. Long enough that no driver hiccup trips it; short
   enough that the stage goes quiet within about two cue periods. Both are constants in `engine.py`.

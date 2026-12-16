@@ -1,181 +1,227 @@
-# PLAN: D3 prep, three refactors with no behaviour change (audit I2, I3, I4)
+# PLAN: D3, scenes (v0.7.0)
 
-Branch: `hayden/scenes-prep-refactors`, from `main` at `f5f4232` (v0.6.0). Same procedure as before: one task at a
-time, an in-depth plan first, stop for review, commit message given.
+Branch: `hayden/scenes`, from `main` at `1542541` (PR #21: D3 prep, Tasks 12–14). Same procedure as before: one task
+at a time, an in-depth plan first, stop for review, commit message given.
 
-Tasks 1–11 (D2.5 fail-safe output, D2 components 11 and 12, the CI fixes) are done and merged as v0.6.0. Their plan
-is in git: `git show f5f4232:PLAN.md`. Their in-depth plans are in `docs/plans/`. The open hardware checks are listed
-in `ROADMAP.md` ("Open checks").
+Tasks 1–14 are done and merged:
+- Tasks 1–11: D2.5 fail-safe output, D2 components 11 and 12, and the CI fixes (v0.6.0). Their plan is
+  `git show f5f4232:PLAN.md`.
+- Tasks 12–14: the D3 prep refactors. Their plan is `git show 1542541:PLAN.md`.
 
-Why these three, in this order (`ROADMAP.md`, "D3 prep"; `docs/design/d3-scenes.md`, "Dependencies"):
-- D3's scenes are keyed by cues (`SceneBook.cues`: 'L2H0', 'K17'), so sound mode and the keyboard must emit cues, not
-  MIDI notes (Task 12).
-- `App` owns the scene player and installs it, which needs an owner that isn't a widget (Task 13).
-- The player is the DMX frame source, on one clock (Task 14).
+The in-depth plans are in `docs/plans/`, and the open hardware checks in `ROADMAP.md` ("Open checks").
 
-Design notes:
-- Task 12: `docs/design/cue-abstraction.md`.
-- Task 13: `docs/design/app-object.md`.
-- Task 14: `docs/design/frame-clock.md`.
+D3 makes DMX mode play **scenes**: named looks written in attributes, chosen by the same cues that drive MIDI mode
+(sound mode's `ModeCue`s, the keyboard's `KeyCue`s), rendered through the patch on the frame clock. Design:
+`docs/design/d3-scenes.md`. The tasks follow its six migration steps (step 5, the GUI, in two parts). Each leaves the
+app working:
 
-In-depth plans: `docs/plans/task-12-cues.md`, `docs/plans/task-13-app-object.md`,
-`docs/plans/task-14-frame-clock.md`.
+| Task | Step | What | Changes what the app does |
+|---|---|---|---|
+| 15 | 1 | `scenes.json`: the scene file and the library | no (a broken file is listed) |
+| 16 | 2 | The scene player, cuts only (Qt-free) | no |
+| 17 | 3 | `App` installs the player: cues light the laser in DMX mode | **yes**: hardware check |
+| 18 | 4 | Fades | yes |
+| 19 | 5a | The Scenes tab: capture, name, fade, delete, try | yes |
+| 20 | 5b | The cue grid and the blackout button | yes |
+| 21 | 6 | README, `docs/fixtures.md`, v0.7.0 | docs |
 
-Open questions continue the global numbering: Task 12 has Q29–Q31, Task 13 has Q32–Q35, Task 14 has Q36–Q39.
+Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6), and Q46 is new (how
+"dark" is written). Each is built as the most reversible option and marked `# ASSUMPTION(Q<n>)`, except **Q45 (what
+an audio stall does in DMX mode), which you decide before Task 17**. The table is in the design note.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12, 1621 after Task 13, 1658 after
-  Task 14.
+- `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15. Later tasks give theirs in their
+  plans.
 - `ruff check .`.
-- The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
+- The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
+  adds one).
 - A regression table: break each guard, see its tests fail, restore the file byte for byte.
 
 Tags: **[mechanical]** = the change is fully specified here; **[careful]** = judgement calls, read the design first.
 
 ---
 
-## Task 12 — Cues instead of MIDI note numbers (I2) [careful] — DONE
+## Task 15 — The scene file (D3 step 1) [careful]
 
-- Design: `docs/design/cue-abstraction.md`.
-- In-depth plan: `docs/plans/task-12-cues.md`.
+- Design: `docs/design/d3-scenes.md`.
+- In-depth plan: `docs/plans/task-15-scene-file.md`.
+- Questions, built as assumptions:
+  - Q41: all 79 cues can have scenes, and a dual cue falls back to its plain one;
+  - Q42: a scene is a whole look;
+  - Q44: no raw patterns;
+  - Q46: `"blackout": true`, and the starter book.
 
 **Files:**
-- New: `src/pylzr/core/cues.py` (`ModeCue`, `KeyCue`, `Cue`), `tests/test_cues.py`.
+- New: `src/pylzr/fixtures/scenes.py`, `tests/test_scenes.py`.
 - Changed:
-  - `core/protocols.py` (`CueOutput` replaces `NoteOutput`), `core/output_switch.py` (`send`);
-  - `midi/midi_output.py` (`MODE_NOTES`, `note_for`, `BLACKOUT_NOTE`, `MIDIOutput.send`), `midi/key_map.py`
-    (`key_cue`), `midi/__init__.py`;
-  - `analysis/sound_mode.py` (`MODE_MAP` removed), `dmx/dmx_output.py` (`send`, `set_cue_handler`), `engine.py`
-    (types).
-- Tests: `test_midi_output.py`, `test_sound_mode.py`, `test_key_map.py`, `test_output_switch.py`,
-  `test_dmx_output.py`, `test_engine.py`, `test_architecture.py`, `test_logging.py` (a comment).
+  - `fixtures/errors.py` (`SceneError`), `fixtures/library.py` (`scenes`, `save_scenes`), `fixtures/__init__.py`;
+  - `core/cues.py` (`SPACE_KEY`), `midi/key_map.py` (an assert);
+  - `docs/fixtures.md` (§9).
+- Tests: `test_library.py`, `test_docs.py`, `test_architecture.py`.
 
 **Change:**
-- Sound mode emits `ModeCue(low, high, dual)`; the quiet cue (0, 0) is never dual. The keyboard emits
-  `KeyCue(index, name)`.
-- The MIDI output owns the cue→note table and plays the same notes as today.
-  - It owns the SPACE repeat rule too (ASSUMPTION(Q21)): the quiet cue isn't sent when SPACE is already the port's
-    last note, and the SPACE key always is.
-  - `MIDIOutput.press_note` stays as the note-level primitive, out of the protocol.
-  - `BLACKOUT_NOTE` moves here from `key_map`.
-- `DMXOutput.send(cue)` hands cues to an installable handler (D3's scene player) while sending. With none installed,
-  it logs at DEBUG.
-- The console lines lose the note (Q31, decided): `SoundMode: LOW=2 HIGH=0 | DualMode=2` and `Key: q`.
-  `MIDIOutput.send` logs the note at DEBUG.
-- ASSUMPTION(Q29): a key cue is its index. ASSUMPTION(Q30): `ModeCue` carries no averages.
+- `Scene(name, states, fade)`. `states` maps a target (`*` or a fixture name) to an attribute state. Core values are
+  checked by kind; a binding's `x_` extras only by form (the player checks their kind).
+- `Scene.state_for(fixture)` is `*` with the fixture's own entries over it.
+- `SceneBook(scenes, cues)`:
+  - names are unique ignoring case;
+  - the cues are keyed `L2H0`, `L2H0D` (dual), `K17`, kept in one canonical order, and each names a scene;
+  - `for_cue`;
+  - editing: a rename carries its cues, and removing a scene drops them.
+- `load_scenes` / `read_scenes` / `write_scenes`: versioned, strict, atomic, like `patch.json`. A pattern request is
+  `{"category": …, "scales": {…}}` or `{"entry": …}`.
+- `FixtureLibrary.scenes`: your `scenes.json`, or the starter book (a "Blackout" scene on the quiet cue and SPACE) if
+  it's missing or unreadable. `save_scenes` sets an unreadable file aside first.
 
 **Acceptance:**
-- `tests/test_pipeline_golden.py` passes byte for byte (same Note ONs, same order).
-- `test_main_window_dmx.py::test_cues_go_only_to_the_chosen_output` passes unchanged, as do the Task 3 and Task 6
-  SPACE tests in `test_safety.py` and `test_midi_output.py`.
-- `note_for` is tested against every mode cue (31) and every key (60–107). `BLACKOUT_NOTE` is the SPACE key's note
-  and the quiet cue's.
-- The DMX handler is called once per cue, only while sending.
-- `press_note` remains only in `midi_output.py` and its tests. `NoteOutput`, `MODE_MAP` and `_KEY_TO_NOTE` are gone.
+- A file round-trips byte for byte in canonical form, and every validation error names its place and the file.
+- `for_cue` covers mode cues, key cues and the dual fallback.
+- The library reads, starts from the starter book, and saves.
+- `fixtures/` stays pure: it imports only the pure `core.cues` and `core.clock` from outside.
+- Nothing plays the scenes yet: the app behaves as before.
 
-**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1596); `ruff check .`; golden files unchanged; the
-regression table (plan §7.5). Manual (you, optional): MIDI mode with SoundSwitch behaves as before.
-
----
-
-## Task 13 — A non-GUI app object (I3, with I10 and P11) [careful] — DONE
-
-- Design: `docs/design/app-object.md`.
-- In-depth plan: `docs/plans/task-13-app-object.md`.
-- Questions, built as assumptions:
-  - Q32: the name is `App`;
-  - Q33: the tester's rig comes through `fixtures_changed`;
-  - Q34: no headless entry point yet;
-  - Q35: the display-only keys stay with the window.
-
-**Files:**
-- New: `src/pylzr/app.py` (`App(QObject)`), `tests/test_app.py`.
-- Changed:
-  - `gui/main_window.py`: becomes a view, `MainWindow(app)`;
-  - `__main__.py`: `App()` → `MainWindow(app)` → `app.start()` → `show()`;
-  - `dmx/discovery.py` (P11);
-  - `tests/conftest.py`: `make_window` builds an `App`;
-  - `tests/helpers.py`: `WindowHarness` reaches the engine through `window.app`.
-
-**Change:** the design's six migration steps, each leaving the suite green. (Built in one pass, so step 1's aliases
-were never needed.)
-1. `App` owns what `MainWindow.__init__` builds today: the store, the library, MIDI, discovery, DMX, the switch, the
-   engine, the key mapper and the emergency stop. The window keeps aliases for now.
-2. The handlers that touch no widget become `App` methods:
-   - control mode, node, find, audio device, rescan, MIDI port, reset, patch save, binding and vocabulary save;
-   - each with a signal the window shows (`audio_status_changed`, `midi_ports_changed`, `fixtures_changed`, …);
-   - I10: the window's fixture view builds `library.rig()` once per refresh.
-3. `App.start()` applies the saved settings without writing them, then emits `settings_applied`. The window shows
-   them with its panels' signals blocked. Commands (user input) apply and save.
-4. `App.shutdown()` runs the safety-phase close order and then unregisters the emergency stops. It is idempotent, and
-   `closeEvent` calls it. The stops and the SPACE arm are `App`'s from step 1.
-5. `tests/test_app.py`: 20 headless tests. The window tests stay where they are: they drive the app through the
-   panels, which is the wiring the window keeps.
-6. The aliases are dropped. Tests use `w.app.<subsystem>` (about 150 uses).
-
-Startup messages: `App.__init__` records what it logs (`startup_log`). The window replays it into its console before
-attaching its handler, so the no-input warning and fixture problems still show there once.
-
-P11: discovery's 50 ms drain timer runs only while a search is running or the DMX output is watching its node. Today
-it starts on the first poll and never stops (`discovery.py:136`).
-
-**Acceptance:**
-- Golden files unchanged.
-- Every window test passes (only the subsystem paths change).
-- With no window, `App()` + `start()` + `shutdown()` sends no DMX in MIDI mode and the blackout sequence in DMX mode.
-  A second `shutdown()` sends nothing.
-- No drain timer is running in MIDI mode after a search ends.
-- A start with saved settings writes nothing.
-- Startup messages appear in the window's console exactly once.
-
-**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1621); `ruff check .`; golden files unchanged; the
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1732); `ruff check .`; golden files unchanged; the
 regression table (plan §7.4).
 
 ---
 
-## Task 14 — A pull-model frame clock (I4) [careful] — DONE
+## Task 16 — The scene player, cuts only (D3 step 2) [careful]
 
-- Design: `docs/design/frame-clock.md`.
-- In-depth plan: `docs/plans/task-14-frame-clock.md`.
-- Questions, built as assumptions:
-  - Q36: no output thread yet;
-  - Q37: over budget, count and log only;
-  - Q38: 40 Hz stays;
-  - Q39: the clock restarts on every `start()`.
+In-depth plan written when the task starts (`docs/plans/task-16-scene-player.md`).
 
 **Files:**
-- New: `src/pylzr/core/clock.py` (`FrameTime`, `FrameClock`, `FrameSource`; pure, so D3's Qt-free player can import
-  it: the design said `dmx/clock.py`), `tests/test_clock.py`.
-- Changed:
-  - `dmx/universe.py`: `set_channels`, the dict form of `set_range`;
-  - `dmx/dmx_output.py`: `set_frame_source`, the clock (a `clock=` keyword; restarted in `start()`), the source
-    pulled in `_tick`, overrun and failure counting, `frame_overrun`;
-  - `gui/settings_panel.py`: a "DMX Late" readout in Performance; `gui/main_window.py` wires `frame_overrun` to it
-    (`App` has no widgets).
-  - README: "Performance → DMX Late".
+- New: `src/pylzr/show/__init__.py`, `src/pylzr/show/player.py`, `tests/test_player.py`,
+  `tests/golden/scenes_cut.json` (new golden file, on purpose), `tests/test_player_golden.py`.
+- Changed: `tests/test_architecture.py` (the `show` package is pure).
 
-**Change:**
-- On every tick, `DMXOutput` asks the installed frame source for the base layer, with one monotonic clock started at
-  `start()`.
-- A source that raises 3 ticks running triggers `panic()`, and isn't asked again until the next `start()`.
-- A source over the 10 ms budget is counted, logged once per `start()` and emitted as the total since `start()`.
-- The override layer (testers) still wins.
-- Nothing installs a source yet (D3 does), so every existing DMX test passes unchanged.
+**Change:** `ScenePlayer(rig, book)`, Qt-free, single-threaded, used on the GUI thread:
+- `go(scene)` records the scene. The change starts at the next `frame(t)`: `on_cue` has no `FrameTime`, so `go()`
+  takes none (a fix to the design).
+- `on_cue(cue)`: `book.for_cue` → `go()`. A cue with no scene holds the look and is logged at DEBUG once per key.
+- `blackout()`: dark now, the scene forgotten.
+- `frame(t)` (the `FrameSource`):
+  - Only after a change (a scene, a blackout, a new rig or book) does it return every usable fixture's channels;
+    otherwise `None`. A fixture's channels are its scene state rendered, or all 0 when the state has
+    `blackout: true`.
+  - Channels it wrote before that no longer belong to a usable fixture (removed from the patch, or with a problem)
+    are set to 0 once, so nothing stays lit outside the patch.
+- **Preparing a scene** (on `go`, `set_rig`, `set_book`), per usable fixture:
+  - `state_for(name)`;
+  - keys the fixture's renderer doesn't support are dropped;
+  - extras whose value doesn't fit the fixture's attribute (`renderer.attributes.validate`) are dropped;
+  - both are reported in `unsupported()` (per fixture, for the UI) and logged once per scene and fixture. The
+    render then can't fail on content, so a scene never triggers the source-failure emergency stop.
+- `set_rig` / `set_book` re-prepare the current scene. If the new book no longer has it, the look holds until the
+  next cue.
 
-**Acceptance:** the design's tests:
-- an injected clock gives the right `FrameTime` sequence, and `seconds` never goes back;
-- the source is called once per tick with an increasing `frame`;
-- `{1: 200}` changes the frame;
-- three raises → blackout and stopped;
-- an over-budget source counts an overrun;
-- overrides win over the source.
-
-**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1658); `ruff check .`; golden files unchanged; the
-regression table (plan §7.4).
+**Acceptance:**
+- Golden frames for two Gruolins over a cue sequence (cut, hold, a key cue, blackout, a new rig): exact
+  `{channel: value}`.
+- `*` + override merge, unsupported reporting, an unknown cue holds, `None` while unchanged.
+- A removed fixture's channels go to 0 once.
+- `show/` imports no Qt and no other app layer.
 
 ---
 
-## After Task 14
-- D3 prep is done: merging the branch is your call.
-- Then D3 (`docs/design/d3-scenes.md`). Its Q6 (what an audio stall does in DMX mode once scenes drive the laser)
-  must be decided before its playback step.
+## Task 17 — Playback in the app (D3 step 3) [careful]
+
+**Decide Q45 first** (design note): what an audio stall does in DMX mode. Built as by default:
+- the quiet cue's scene, through the cue map: no new code, since the stall already sends the quiet cue (Task 6);
+- with the starter book (Q46) that is the Blackout scene;
+- a quiet cue with no scene holds the look.
+
+**Files:**
+- Changed: `app.py`, `README.md` (the DMX section: DMX mode plays scenes; until Tasks 19–20, write `scenes.json` by
+  hand, `docs/fixtures.md` §9), `docs/fixtures.md` (drop §9's "from v0.7.0" line).
+- Tests: `test_app.py`, `test_main_window_dmx.py`, `test_safety.py`.
+
+**Change:**
+- `App` builds `self.player = ScenePlayer(library.rig(), library.scenes)`, installs `player.frame` as the DMX frame
+  source and `player.on_cue` as the DMX cue handler, and calls `set_rig` / `set_book` in `_fixtures_changed`.
+- **Leaving DMX mode:** `player.blackout()`, so the base layer is dark on the next `start()` and the old look never
+  flashes up.
+- **Entering DMX mode** with sound mode on: `engine.sound_mode.reset()`, so the next averaging window sends the
+  current mode's cue and its scene plays (sound mode only sends on change).
+- Startup: a broken `scenes.json` is logged with the other fixture problems (already, through `library.problems`).
+
+**Acceptance:**
+- In DMX mode, a `ModeCue` changes the sent frame to its scene, and a `KeyCue` likewise.
+- In MIDI mode, nothing reaches DMX.
+- The tester's override still wins.
+- Leaving and re-entering DMX starts dark until a cue.
+- A stall in DMX mode plays the quiet cue's scene (Q45).
+- The emergency stop and close still black out.
+- Headless `App()` + `start()` in DMX mode with a `scenes.json` plays a cue.
+
+**Hardware check (you):** two Gruolins (or one, patched twice), a hand-written `scenes.json` with four scenes on mode
+cues, one on a key, and a Blackout scene on `K46` (SPACE). Your file replaces the starter book, so map SPACE yourself.
+Sound mode switches looks, the keyboard plays its scene, SPACE blacks out, and the tester still overrides.
+
+---
+
+## Task 18 — Fades (D3 step 4) [careful]
+
+Q40 (fades in D3) is built as yes: this task. Dropping it to D4 leaves Tasks 15–17 and 19–21 unchanged.
+
+**Change:**
+- `go()` starts a fade of the scene's `fade` seconds from the look being shown, which may itself be mid-fade, to the
+  scene's.
+- The fade runs in attribute space, then renders, so binding limits and safety hold on every frame:
+  - continuous and bipolar values interpolate linearly on `FrameTime.seconds`;
+  - options, patterns, power, events and the extras that aren't numbers switch at the start.
+- `frame(t)` renders every tick while a fade runs, then returns `None`.
+- A fixture going to or coming from `blackout: true` cuts.
+- What a key set on only one side does is a question for the task's plan. The renderer has no default in attribute
+  space, so the likely answer is that it switches at the start.
+
+**Acceptance:**
+- Golden frames at t = 0, mid and end, for a fade and for a cue arriving mid-fade.
+- `dt` jitter doesn't change a fade's length.
+- DMX Late stays 0 for two Gruolins.
+
+---
+
+## Task 19 — The Scenes tab (D3 step 5, part 1) [careful]
+
+Q43 (where scenes are edited) is built as a fourth tab in the tester window, next to Attributes. It uses the same
+override layer for trying a scene.
+
+**Change:**
+- A scene list.
+- **Capture:**
+  - it takes the Attributes tab's state for the chosen fixture (`AttributeTester.state()`), as the `*` state or as
+    that fixture's own;
+  - a layer showing a raw pattern is refused with "tag it in the Patterns tab first" (Q44).
+- Name with a suggestion, a fade, Save (adds or replaces in place), Rename, Delete (asks first).
+- **Try:** shows the scene on the laser through the override layer, like the other tabs. The override takes one
+  channel range today (`set_test_values(start, values)`), and a scene covers every fixture, so the task's plan
+  decides how: a dict form of the override, or one fixture at a time.
+- The tab emits `book_edited(SceneBook, str)`. `App.save_scenes` saves, logs and emits `fixtures_changed`; a failed
+  save shows in the tab.
+
+---
+
+## Task 20 — The cue grid and blackout (D3 step 5, part 2) [careful]
+
+**Change:**
+- In the Scenes tab, a cue grid: the 4×4 mode cells (LOW × HIGH) with a dual toggle, and the 48 keys. Each cell picks
+  a scene or none. A dual cell with none shows its plain cell's scene greyed (Q41).
+- The quiet cell is marked "also plays on an audio stall" (Q45).
+- The playing cue and scene are highlighted live (a `scene_changed` signal from `App`).
+- A **Blackout** button (`App.scene_blackout()` → `player.blackout()`), active in DMX mode.
+
+---
+
+## Task 21 — Docs and v0.7.0 (D3 step 6) [mechanical]
+
+- README: a "Scenes" section (making scenes, the cue grid, the stall, the tester still overriding); the DMX section's
+  "scenes come in a later version" note goes.
+- `docs/fixtures.md` §9 final; the version 0.7.0 in `pyproject.toml`, README and `uv.lock`.
+- ROADMAP: D3 under Done.
+- The design note's "As built".
+
+---
+
+## After Task 21
+- D3 is done: merging `hayden/scenes` is your call.
+- Then D4 (`docs/design/d4-dynamic-sound-mode.md`): benchmarks (I8) first.

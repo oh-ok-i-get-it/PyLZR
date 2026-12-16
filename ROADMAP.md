@@ -24,7 +24,7 @@ D2 and D2.5 were finished (v0.6.0).
 
 ## Next
 
-### D3 prep: three refactors with no behaviour change (done)
+### D3 prep: three refactors with no behaviour change (done, merged as PR #21, `1542541`)
 1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`; PLAN Task 12 (done). Sound mode and the
    keyboard emit a `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
 2. **A non-GUI app object** — `docs/design/app-object.md`; PLAN Task 13 (done). Owns the subsystems and their wiring;
@@ -36,7 +36,13 @@ D2 and D2.5 were finished (v0.6.0).
 ### D3: scenes → v0.7.0 — `docs/design/d3-scenes.md`
 Named looks written in attributes (per fixture or for every fixture), a cue→scene map, playback through the frame
 source, sound mode and the keyboard driving DMX with no other lighting software. Mirroring/targeting several
-fixtures. The `blackout` event.
+fixtures. The `blackout` event. PLAN Tasks 15–21 (branch `hayden/scenes`):
+1. The scene file, `scenes.json` (Task 15).
+2. The scene player, cuts only (Task 16).
+3. Playback in the app (Task 17; hardware check). Decide the design's Q45 (an audio stall in DMX mode) before it.
+4. Fades (Task 18).
+5. The Scenes tab (Task 19), then the cue grid and the Blackout button (Task 20).
+6. Docs and v0.7.0 (Task 21).
 
 ### D4: dynamic sound mode → v0.8.0 — `docs/design/d4-dynamic-sound-mode.md`
 First, benchmarks behind `PYLZR_BENCH=1` (audit I8), so the next two are measured. Then the analysis worker thread
