@@ -86,3 +86,9 @@ def test_cues_module_is_pure():
     """core/cues.py uses only the standard library, so D3's pure
     fixtures/scenes.py can import it."""
     assert set(imported_modules(SRC / 'pylzr' / 'core' / 'cues.py')) <= {'dataclasses'}
+
+
+def test_clock_module_is_pure():
+    """core/clock.py uses only the standard library, so D3's Qt-free scene
+    player can import FrameTime (pylzr.dmx would load Qt)."""
+    assert set(imported_modules(SRC / 'pylzr' / 'core' / 'clock.py')) <= {'dataclasses', 'time', 'collections.abc'}

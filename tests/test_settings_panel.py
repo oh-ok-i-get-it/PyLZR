@@ -98,6 +98,12 @@ def test_status_indicators(panel):
     assert panel._diag_fps.text() == '21 fps' and panel._diag_overflow.text() == '3'
 
 
+def test_dmx_late_shows_the_count(panel):
+    assert panel._diag_dmx_late.text() == '—'
+    panel.set_dmx_late(3)
+    assert panel._diag_dmx_late.text() == '3'
+
+
 # ── Control mode + DMX ───────────────────────────────────────────────────
 
 def test_control_modes_come_from_config(panel):

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from ..core import DMX_CHANNELS
 
@@ -9,7 +9,7 @@ class DMXUniverse:
     Channels are numbered 1–512, as in fixture manuals; values are 0–255.
     Two layers make up what is sent:
 
-      base       set by the show (scenes, mappings — later phases)
+      base       set by the show (the frame source: D3's scene player)
       overrides  manual values (the channel tester) that win over the base
                  until cleared, without changing it
 
@@ -45,6 +45,22 @@ class DMXUniverse:
         """Set consecutive channels from `start`."""
         index, data = self._span(start, values)
         self._base[index:index + len(data)] = data
+
+    def set_channels(self, values: Mapping[int, int]):
+        """Set the channels given as {channel: value}: the frame source's
+        form. Channels and values must be ints (not bools) in 1–512 and
+        0–255; all are checked before any is written, so a bad entry changes
+        nothing (TypeError or ValueError)."""
+        checked = []
+        for channel, value in values.items():
+            for number, low, high, what in ((channel, 1, DMX_CHANNELS, 'channel'), (value, 0, 255, 'value')):
+                if not isinstance(number, int) or isinstance(number, bool):
+                    raise TypeError(f'{what} {number!r} is not an int')
+                if not low <= number <= high:
+                    raise ValueError(f'{what} {number} is outside {low}–{high}')
+            checked.append((channel - 1, value))
+        for index, value in checked:
+            self._base[index] = value
 
     def clear(self):
         """Every base channel to 0 (overrides are kept)."""

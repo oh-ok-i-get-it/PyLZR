@@ -93,6 +93,7 @@ class MainWindow(QWidget):
         engine.level_measured.connect(panel.set_level)
         engine.diagnostics_updated.connect(self._on_diagnostics)
         app.dmx_out.status_changed.connect(panel.set_dmx_status)
+        app.dmx_out.frame_overrun.connect(panel.set_dmx_late)     # rare (start() and late frames): always shown
         app.audio_status_changed.connect(panel.set_audio_status)
         app.audio_devices_changed.connect(panel.set_audio_devices)
         app.midi_ports_changed.connect(panel.set_midi_ports)

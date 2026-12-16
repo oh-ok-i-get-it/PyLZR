@@ -6,17 +6,35 @@ Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 
 (D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`, and the
 Task 13 plan as `91b9631`.
 
-**Task 14 (the pull-model frame clock, I4) is planned, not started.** Plan: `docs/plans/task-14-frame-clock.md`. It
-is not committed yet, nor are the PLAN, design note, AUDIT and HANDOFF updates that go with it.
-- Q36–Q39 are assumptions: no output thread yet; over budget, count and log only; 40 Hz; the clock restarts on every
-  `start()`.
-- Design fixes found while planning:
-  - the clock goes in `core/clock.py`: `dmx/clock.py` would make D3's Qt-free player load Qt through `pylzr.dmx`;
-  - `frame_overrun` carries the total since `start()`;
-  - the source isn't asked while an emergency stop is in force;
-  - failures and overruns are logged once per `start()`;
-  - the window wires the "DMX Late" readout (`App` has no widgets).
-- Planned: 1621 → 1658 tests.
+**Task 14 (the pull-model frame clock, I4) is built, not committed.** Its plan was committed as `da558bc`
+(`docs/plans/task-14-frame-clock.md`). Suite: 1658 passed (1621 + 37, as planned). With it, D3 prep is done.
+
+What changed (Task 14), as in the plan's §2:
+- New `core/clock.py` (pure): `FrameTime(seconds, frame, dt)`, `FrameClock` (`now` injectable; `seconds` never goes
+  back; ASSUMPTION(Q39): `start()` restarts it), `FrameSource`.
+- `dmx/universe.py`: `set_channels({channel: value})`, all or nothing, ints only.
+- `dmx/dmx_output.py`:
+  - `set_frame_source`, and the `clock=` keyword;
+  - `_tick` asks the source (not while an emergency stop is in force), then sends;
+  - a failure holds the last look, and 3 in a row call `panic()`;
+  - a source over `SOURCE_BUDGET_MS` (10) is counted: `frame_overrun(late frames since start())`, and `start()`
+    emits 0 (ASSUMPTION(Q37));
+  - the first failure and the first late frame after each `start()` are logged.
+- `gui/settings_panel.py`: a "DMX Late" readout in Performance (`set_dmx_late`). `gui/main_window.py` wires it.
+- README: "Performance → DMX Late".
+- Nothing installs a source yet: D3 does.
+- Tests: new `test_clock.py` (7); `test_dmx_universe.py` +12; `test_dmx_output.py` +15; `test_settings_panel.py`,
+  `test_main_window_dmx.py` and `test_architecture.py` +1 each.
+
+Results (Task 14):
+- `pytest -q`: 1658 passed, three runs in a row (16.53 s, 16.67 s, 16.15 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- `git grep set_frame_source src` finds only the definition (and the docstring).
+- Regression table (plan §7.4, `scratchpad/regress14.py`): all 13 rows, 15 test runs, caught as test failures (exit
+  1, not an import error). Every file was restored byte for byte (`git diff --stat` identical before and after).
+- Manual check (plan §7.5, optional) **not run**.
+- No deviation from the plan, except `test_start_emits_zero_overruns`: its source is late on every frame, so it checks
+  `[0, 1, 0, 1]` (each start emits 0, then counts its first, late, frame).
 
 **Task 13 (the app object, I3 with I10 and P11) is committed as `7a4bbdb`.** Plan: `docs/plans/task-13-app-object.md`.
 Suite: 1621 passed (1596 + 25, as planned).
@@ -346,8 +364,9 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 14 plan (`docs/plans/task-14-frame-clock.md`) and commit it. Then build Task 14 in the plan's order
-(section 5), and stop for review. After it, D3 prep is done. Still open:
+Review and commit Task 14. D3 prep is then done: merging `hayden/scenes-prep-refactors` is your call. Then D3
+(`docs/design/d3-scenes.md`): its Q6 (what an audio stall does in DMX mode once scenes drive the laser) must be
+decided before its playback step. Still open:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
 - Q36–Q39 (Task 14, `docs/design/frame-clock.md`);

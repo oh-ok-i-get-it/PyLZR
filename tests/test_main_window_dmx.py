@@ -233,6 +233,14 @@ def test_node_that_answers_turns_the_indicator_green(harness):
     assert w.app.dmx_out.state == 'connected'
 
 
+def test_late_dmx_frames_show_in_performance(harness):
+    w = harness.window
+    set_mode(harness, 'DMX')
+    assert w.settings_panel._diag_dmx_late.text() == '0'
+    w.app.dmx_out.frame_overrun.emit(2)
+    assert w.settings_panel._diag_dmx_late.text() == '2'
+
+
 def test_closing_the_app_stops_listening(harness):
     set_mode(harness, 'DMX')
     harness.close()

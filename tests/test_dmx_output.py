@@ -9,8 +9,9 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 from fakes import udp as fake_udp
 from fakes.udp import FakeSocket
-from helpers import artpollreply, dmx_packets as packets, wait_until
+from helpers import FakeClock, artpollreply, dmx_packets as packets, wait_until
 from pylzr.core import DMX_REFRESH_HZ
+from pylzr.core.clock import FrameClock, FrameTime
 from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.dmx import DMXOutput, PortAddress, dmx_output, parse_artpollreply
 from pylzr.dmx.dmx_output import ANSWER_TICKS, BLACKOUT_REPEATS, PING_TICKS, status_for
@@ -661,3 +662,206 @@ def test_a_problem_outranks_an_answer(watched, discovery):
     fake_udp.route_from = '192.168.176.169'      # cable unplugged, Wi-Fi up
     ticks(watched, DMX_REFRESH_HZ)               # next route check
     assert watched.state == 'warning'
+
+
+# ── Frame source (D3 prep 3) ─────────────────────────────────────────────────
+
+class Source:
+    """A recording frame source: returns `values`, or raises `error`; each
+    call moves the fake clock on by `cost` seconds (its run time)."""
+
+    def __init__(self, values=None, now: FakeClock | None = None):
+        self.values, self.error, self.now, self.cost = values, None, now, 0.0
+        self.times: list[FrameTime] = []
+
+    def __call__(self, t: FrameTime):
+        self.times.append(t)
+        if self.now is not None:
+            self.now.advance(self.cost)
+        if self.error is not None:
+            raise self.error
+        return self.values
+
+
+@pytest.fixture
+def now():
+    return FakeClock()
+
+
+@pytest.fixture
+def pulled(now):
+    """An output whose frame clock runs on `now`."""
+    output = DMXOutput(socket_factory=FakeSocket, clock=FrameClock(now=now))
+    yield output
+    output.close()
+
+
+def source_errors(caplog) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.levelno == logging.ERROR and 'frame source failed (' in r.getMessage()]
+
+
+def test_without_a_source_frames_are_as_before(pulled):
+    pulled.universe.set(1, 255)
+    pulled.start()
+    pulled._tick()
+    pulled._tick()
+    assert frames() == [SHOW] * 3
+
+
+def test_the_source_is_asked_once_per_tick_with_the_frame_time(pulled, now):
+    source = Source()
+    pulled.set_frame_source(source)
+    pulled.start()
+    for _ in range(2):
+        now.advance(0.025)
+        pulled._tick()
+    assert [t.frame for t in source.times] == [0, 1, 2]
+    assert [t.seconds for t in source.times] == pytest.approx([0.0, 0.025, 0.050])
+    assert [t.dt for t in source.times] == pytest.approx([0.0, 0.025, 0.025])
+
+
+def test_the_sources_values_go_out_in_that_frame(pulled):
+    pulled.set_frame_source(Source({1: 200}))
+    pulled.start()
+    assert frames() == [bytes([200]) + bytes(511)]
+
+
+def test_none_holds_the_last_look(pulled):
+    source = Source({1: 200})
+    pulled.set_frame_source(source)
+    pulled.start()
+    source.values = None
+    pulled._tick()
+    assert frames()[-1][0] == 200
+
+
+def test_overrides_win_over_the_source(pulled):
+    pulled.set_frame_source(Source({1: 200}))
+    pulled.set_test_values(1, [7])
+    pulled.start()
+    assert frames()[-1][0] == 7
+    pulled.clear_test_values()
+    pulled._tick()
+    assert frames()[-1][0] == 200
+
+
+def test_the_clock_restarts_on_each_start(pulled, now):
+    """ASSUMPTION(Q39)."""
+    source = Source()
+    pulled.set_frame_source(source)
+    pulled.start()
+    now.advance(0.025)
+    pulled._tick()
+    pulled.stop()
+    now.advance(1.0)
+    pulled.start()
+    assert source.times[-1] == FrameTime(0.0, 0, 0.0)
+
+
+def test_a_failing_source_holds_the_look_and_the_frame_still_goes_out(pulled):
+    source = Source({1: 200})
+    pulled.set_frame_source(source)
+    pulled.start()
+    source.error = RuntimeError('boom')
+    pulled._tick()
+    assert len(frames()) == 2 and frames()[-1][0] == 200
+    assert pulled.active
+
+
+def test_three_failures_in_a_row_black_out_and_stop(pulled, qapp, caplog):
+    source = Source({1: 200})
+    source.error = RuntimeError('boom')
+    pulled.set_frame_source(source)
+    with caplog.at_level(logging.ERROR, logger='pylzr'):
+        pulled.start()                            # 1
+        pulled._tick()                            # 2
+        pulled._tick()                            # 3: emergency stop
+    assert frames()[-3:] == DARK
+    qapp.processEvents()                          # the queued stop()
+    assert not pulled.active
+    assert 'failed 3 frames in a row: emergency stop' in caplog.text
+
+
+def test_a_success_restarts_the_failure_count(pulled):
+    source = Source({1: 200})
+    source.error = RuntimeError('boom')
+    pulled.set_frame_source(source)
+    pulled.start()
+    pulled._tick()
+    source.error = None
+    pulled._tick()
+    source.error = RuntimeError('boom')
+    pulled._tick()
+    pulled._tick()
+    assert pulled.active and not pulled._panicked
+
+
+def test_a_failure_is_logged_once_per_start(pulled, caplog):
+    source = Source()
+    source.error = RuntimeError('boom')
+    pulled.set_frame_source(source)
+    with caplog.at_level(logging.DEBUG, logger='pylzr'):
+        pulled.start()
+        pulled._tick()
+        assert len(source_errors(caplog)) == 1 and source_errors(caplog)[0].exc_info is not None
+        pulled.stop()
+        pulled.start()
+    assert len(source_errors(caplog)) == 2
+
+
+def test_bad_values_from_the_source_count_as_failures(pulled, qapp):
+    pulled.set_frame_source(Source({0: 1}))
+    pulled.start()
+    pulled._tick()
+    pulled._tick()
+    qapp.processEvents()
+    assert not pulled.active
+    assert pulled.universe.frame() == bytes(512)
+
+
+def test_a_source_over_budget_counts_an_overrun_and_warns_once(pulled, now, caplog):
+    source = Source({1: 1}, now=now)
+    source.cost = 0.005
+    pulled.set_frame_source(source)
+    late = []
+    pulled.frame_overrun.connect(late.append)
+    with caplog.at_level(logging.WARNING, logger='pylzr'):
+        pulled.start()
+        source.cost = 0.011
+        pulled._tick()
+        pulled._tick()
+    assert late == [0, 1, 2]
+    assert caplog.text.count('frame source took 11.0 ms (budget 10 ms)') == 1
+    assert pulled.active                          # late frames still go out (ASSUMPTION(Q37))
+
+
+def test_start_emits_zero_overruns(pulled, now):
+    source = Source(now=now)
+    source.cost = 0.011
+    pulled.set_frame_source(source)
+    late = []
+    pulled.frame_overrun.connect(late.append)
+    pulled.start()
+    pulled.stop()
+    pulled.start()
+    assert late == [0, 1, 0, 1]
+
+
+def test_the_source_is_not_asked_after_a_panic(pulled):
+    source = Source({1: 200})
+    pulled.set_frame_source(source)
+    pulled.start()
+    pulled.panic()
+    pulled._tick()                                # before the queued stop() runs
+    assert len(source.times) == 1
+    assert frames()[-1] == bytes(512)
+
+
+def test_removing_the_source_stops_asking_and_keeps_the_look(pulled):
+    source = Source({1: 200})
+    pulled.set_frame_source(source)
+    pulled.start()
+    pulled.set_frame_source(None)
+    pulled._tick()
+    assert len(source.times) == 1
+    assert frames()[-1][0] == 200

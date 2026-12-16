@@ -1,6 +1,7 @@
 # Design: a pull-model frame clock (D3 prep 3)
 
-PLAN Task 14; in-depth plan `docs/plans/task-14-frame-clock.md`. Updated 15 Dec 2026 while planning it. The changes:
+PLAN Task 14; in-depth plan `docs/plans/task-14-frame-clock.md`. **Built in Task 14**: steps 1–4 of the migration
+below, as planned; step 5 is D3's. Updated 15 Dec 2026 while planning it. The changes:
 - the clock lives in `core/clock.py`, not `dmx/clock.py`: `pylzr.dmx` loads Qt, and D3's player is Qt-free;
 - `frame_overrun` carries the number of late frames since `start()` (the Performance row shows totals), and
   `start()` emits 0;

@@ -333,7 +333,7 @@ class SettingsPanel(QWidget):
         h.addWidget(section('PERFORMANCE'))
         h.addWidget(_divider(QFrame.VLine))
 
-        for attr, text in (('_diag_fps', 'FFT Rate'), ('_diag_overflow', 'Overflow')):
+        for attr, text in (('_diag_fps', 'FFT Rate'), ('_diag_overflow', 'Overflow'), ('_diag_dmx_late', 'DMX Late')):
             col = QHBoxLayout()
             col.setSpacing(6)
             col.addWidget(label(text))
@@ -415,6 +415,10 @@ class SettingsPanel(QWidget):
     def set_diagnostics(self, fps: float, overflows: int):
         self._diag_fps.setText(f'{fps:.0f} fps')
         self._diag_overflow.setText(str(overflows))
+
+    def set_dmx_late(self, count: int):
+        """DMX frames sent late because the frame source was slow, since DMX started."""
+        self._diag_dmx_late.setText(str(count))
 
     def set_gain(self, gain: float):
         self._gain_slider.setValue(round(gain * 100))

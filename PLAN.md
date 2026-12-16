@@ -24,8 +24,8 @@ In-depth plans: `docs/plans/task-12-cues.md`, `docs/plans/task-13-app-object.md`
 Open questions continue the global numbering: Task 12 has Q29–Q31, Task 13 has Q32–Q35, Task 14 has Q36–Q39.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12, 1621 after Task 13; 1658 planned
-  after Task 14.
+- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12, 1621 after Task 13, 1658 after
+  Task 14.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 - A regression table: break each guard, see its tests fail, restore the file byte for byte.
@@ -133,7 +133,7 @@ regression table (plan §7.4).
 
 ---
 
-## Task 14 — A pull-model frame clock (I4) [careful]
+## Task 14 — A pull-model frame clock (I4) [careful] — DONE
 
 - Design: `docs/design/frame-clock.md`.
 - In-depth plan: `docs/plans/task-14-frame-clock.md`.
