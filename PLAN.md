@@ -18,14 +18,14 @@ Design notes:
 - Task 13: `docs/design/app-object.md`.
 - Task 14: `docs/design/frame-clock.md`.
 
-In-depth plans: `docs/plans/task-12-cues.md`, `docs/plans/task-13-app-object.md`. Task 14 gets its plan when it
-starts, written against the code as Task 13 leaves it.
+In-depth plans: `docs/plans/task-12-cues.md`, `docs/plans/task-13-app-object.md`,
+`docs/plans/task-14-frame-clock.md`.
 
-Open questions continue the global numbering: Task 12 has Q29–Q31, Task 13 has Q32–Q35. The frame clock's are
-numbered from Q36 when Task 14 is planned.
+Open questions continue the global numbering: Task 12 has Q29–Q31, Task 13 has Q32–Q35, Task 14 has Q36–Q39.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12, 1621 after Task 13.
+- `pytest -q` three runs in a row. Counts: 1535 at the start, 1596 after Task 12, 1621 after Task 13; 1658 planned
+  after Task 14.
 - `ruff check .`.
 - The golden files unchanged (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`).
 - A regression table: break each guard, see its tests fail, restore the file byte for byte.
@@ -135,23 +135,30 @@ regression table (plan §7.4).
 
 ## Task 14 — A pull-model frame clock (I4) [careful]
 
-- Design: `docs/design/frame-clock.md`. Q1 (own thread now?), Q2 (over-budget policy), Q3 (40 Hz) and Q4 (clock
-  restarts on `start()`?) are numbered after Task 13's.
-- In-depth plan: written when the task starts.
+- Design: `docs/design/frame-clock.md`.
+- In-depth plan: `docs/plans/task-14-frame-clock.md`.
+- Questions, built as assumptions:
+  - Q36: no output thread yet;
+  - Q37: over budget, count and log only;
+  - Q38: 40 Hz stays;
+  - Q39: the clock restarts on every `start()`.
 
 **Files:**
-- New: `src/pylzr/dmx/clock.py` (`FrameTime`, `FrameClock`), `tests/test_clock.py`.
+- New: `src/pylzr/core/clock.py` (`FrameTime`, `FrameClock`, `FrameSource`; pure, so D3's Qt-free player can import
+  it: the design said `dmx/clock.py`), `tests/test_clock.py`.
 - Changed:
   - `dmx/universe.py`: `set_channels`, the dict form of `set_range`;
-  - `dmx/dmx_output.py`: `FrameSource`, `set_frame_source`, the clock started in `start()`, the source pulled in
-    `_tick`, overrun and failure counting, `frame_overrun`;
-  - `app.py`: wires `frame_overrun` to the Performance row.
+  - `dmx/dmx_output.py`: `set_frame_source`, the clock (a `clock=` keyword; restarted in `start()`), the source
+    pulled in `_tick`, overrun and failure counting, `frame_overrun`;
+  - `gui/settings_panel.py`: a "DMX Late" readout in Performance; `gui/main_window.py` wires `frame_overrun` to it
+    (`App` has no widgets).
+  - README: "Performance → DMX Late".
 
 **Change:**
 - On every tick, `DMXOutput` asks the installed frame source for the base layer, with one monotonic clock started at
   `start()`.
-- A source that raises 3 ticks running triggers `panic()`. A source over the 10 ms budget is counted, logged once and
-  emitted.
+- A source that raises 3 ticks running triggers `panic()`, and isn't asked again until the next `start()`.
+- A source over the 10 ms budget is counted, logged once per `start()` and emitted as the total since `start()`.
 - The override layer (testers) still wins.
 - Nothing installs a source yet (D3 does), so every existing DMX test passes unchanged.
 
@@ -163,7 +170,8 @@ regression table (plan §7.4).
 - an over-budget source counts an overrun;
 - overrides win over the source.
 
-**Verify:** suite ×3; `ruff check .`; golden files unchanged; a regression table.
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1658); `ruff check .`; golden files unchanged; the
+regression table (plan §7.4).
 
 ---
 

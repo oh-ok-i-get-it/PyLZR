@@ -6,7 +6,19 @@ Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 
 (D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`, and the
 Task 13 plan as `91b9631`.
 
-**Task 13 (the app object, I3 with I10 and P11) is built, not committed.** Plan: `docs/plans/task-13-app-object.md`.
+**Task 14 (the pull-model frame clock, I4) is planned, not started.** Plan: `docs/plans/task-14-frame-clock.md`. It
+is not committed yet, nor are the PLAN, design note, AUDIT and HANDOFF updates that go with it.
+- Q36–Q39 are assumptions: no output thread yet; over budget, count and log only; 40 Hz; the clock restarts on every
+  `start()`.
+- Design fixes found while planning:
+  - the clock goes in `core/clock.py`: `dmx/clock.py` would make D3's Qt-free player load Qt through `pylzr.dmx`;
+  - `frame_overrun` carries the total since `start()`;
+  - the source isn't asked while an emergency stop is in force;
+  - failures and overruns are logged once per `start()`;
+  - the window wires the "DMX Late" readout (`App` has no widgets).
+- Planned: 1621 → 1658 tests.
+
+**Task 13 (the app object, I3 with I10 and P11) is committed as `7a4bbdb`.** Plan: `docs/plans/task-13-app-object.md`.
 Suite: 1621 passed (1596 + 25, as planned).
 
 What changed (Task 13), as in the plan's §2:
@@ -334,10 +346,11 @@ Results (Task 3):
 
 ## Next task
 
-Review and commit Task 13. Then plan Task 14 (the pull-model frame clock, `docs/design/frame-clock.md`; its
-questions from Q36), and stop for review. Still open:
+Review the Task 14 plan (`docs/plans/task-14-frame-clock.md`) and commit it. Then build Task 14 in the plan's order
+(section 5), and stop for review. After it, D3 prep is done. Still open:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
-- Q32–Q35 (Task 13);
+- Q32–Q35 (Task 13, `docs/design/app-object.md`);
+- Q36–Q39 (Task 14, `docs/design/frame-clock.md`);
 - Q28 (Task 10, item 30 below).
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
