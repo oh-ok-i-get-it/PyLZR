@@ -25,7 +25,7 @@ def log_text(harness):
 
 def test_startup_on_mac_uses_virtual_port(harness):
     sp = harness.window.settings_panel
-    assert harness.window.midi_out.connected
+    assert harness.window.app.midi_out.connected
     assert sp._midi_combo.currentText() == 'PyLZR-MIDI (virtual)'
     assert sp._midi_val.text() == 'PyLZR-MIDI (virtual)'
     assert 'MIDI: opened "PyLZR-MIDI (virtual)"' in log_text(harness)
@@ -35,7 +35,7 @@ def test_startup_on_windows_without_loopmidi(make_window):
     fake_rtmidi.reset('win')
     harness = make_window()
     sp = harness.window.settings_panel
-    assert not harness.window.midi_out.connected
+    assert not harness.window.app.midi_out.connected
     assert sp._midi_combo.currentIndex() == -1
     assert sp._midi_val.text() == 'Not connected'
     assert log_text(harness).count('loopMIDI') == 1      # hint shown once
@@ -46,7 +46,7 @@ def test_windows_connects_when_loopmidi_appears_and_settings_opened(make_window)
     harness = make_window()
     fake_rtmidi.ports.append('PyLZR-MIDI 1')
     harness.window.controls.gear_button.click()
-    assert harness.window.midi_out.port_label == 'PyLZR-MIDI 1'
+    assert harness.window.app.midi_out.port_label == 'PyLZR-MIDI 1'
     assert harness.window.settings_panel._midi_combo.currentText() == 'PyLZR-MIDI 1'
 
 
@@ -95,7 +95,7 @@ def test_held_shift_toggles_sound_mode_once(harness):
     press(w, Qt.Key_Shift)
     for _ in range(5):
         press(w, Qt.Key_Shift, auto_repeat=True)
-    assert w.engine.sound_mode.enabled
+    assert w.app.engine.sound_mode.enabled
 
 
 def test_sound_mode_buttons_stay_in_sync(harness):
@@ -106,7 +106,7 @@ def test_sound_mode_buttons_stay_in_sync(harness):
     assert not controls._sm_button.isChecked() and not settings._sm_btn.isChecked()
     settings._sm_btn.click()
     assert controls._sm_button.isChecked() and settings._sm_btn.isChecked()
-    assert harness.window.engine.sound_mode.enabled
+    assert harness.window.app.engine.sound_mode.enabled
 
 
 def test_status_label_shows_last_key(harness):
@@ -147,7 +147,7 @@ def test_switch_audio_device(harness):
     w = harness.window
     old_stream = fake_pyaudio.streams[-1]
     w.settings_panel.audio_device_changed.emit(1)
-    assert w.engine.audio.device_name == 'Fake Line In'
+    assert w.app.engine.audio.device_name == 'Fake Line In'
     assert w.settings_panel._audio_val.text() == 'Fake Line In'
     assert old_stream.closed
     harness.feed(tone_chunks(2, (80, 400)))      # audio still flows
@@ -158,7 +158,7 @@ def test_failed_audio_device_switch_keeps_old_device(harness):
     w = harness.window
     fake_pyaudio.fail_open.add(1)
     w.settings_panel.audio_device_changed.emit(1)
-    assert w.engine.audio.device_name == 'Fake Mic'
+    assert w.app.engine.audio.device_name == 'Fake Mic'
     assert w.settings_panel._audio_val.text() == 'Switch failed'
     assert 'Audio device switch failed' in log_text(harness)
     harness.feed(tone_chunks(2, (80, 400)))
@@ -198,8 +198,8 @@ def test_close_releases_audio_midi_and_fft_thread(harness):
     harness.close()
     gc.collect()
     assert fake_pyaudio.streams[-1].closed
-    assert not w.midi_out.connected and fake_rtmidi.live_virtual == []
-    wait_until(lambda: w.engine.fft_thread.isFinished())
+    assert not w.app.midi_out.connected and fake_rtmidi.live_virtual == []
+    wait_until(lambda: w.app.engine.fft_thread.isFinished())
 
 
 def test_rescan_button_lists_new_devices(harness):
@@ -224,24 +224,24 @@ def test_failed_rescan_shows_status(harness):
 
 def test_an_audio_stall_turns_the_dot_red_and_back(harness):
     w = harness.window
-    clock = watch_with(w.engine, FakeClock())
-    stall(w.engine, clock)
+    clock = watch_with(w.app.engine, FakeClock())
+    stall(w.app.engine, clock)
     sp = w.settings_panel
     assert sp._audio_val.text() == 'No audio'
     assert sp._audio_dot.styleSheet() == _IND_OFF
     harness.feed(tone_chunks(1, (440, 1000)))
-    w.engine._check_audio()
+    w.app.engine._check_audio()
     assert sp._audio_val.text() == 'Fake Mic'
     assert sp._audio_dot.styleSheet() == _IND_ON
 
 
 def test_an_audio_stall_sends_space_to_soundswitch(harness):
     w = harness.window
-    clock = watch_with(w.engine, FakeClock())
+    clock = watch_with(w.app.engine, FakeClock())
     harness.key(Qt.Key_Shift)                            # sound mode on
     harness.feed(tone_chunks(20, (80, 400)))
     assert note_ons()[-1] == [82, 112]
-    stall(w.engine, clock)
+    stall(w.app.engine, clock)
     assert note_ons()[-1] == [106, 112]
     wait_for_note_offs()
 
@@ -249,16 +249,16 @@ def test_an_audio_stall_sends_space_to_soundswitch(harness):
 def test_stall_warning_and_recovery_show_in_the_console(harness):
     w = harness.window
     assert w.settings_panel._log_combo.currentText() == 'Info'      # the console's default level
-    clock = watch_with(w.engine, FakeClock())
+    clock = watch_with(w.app.engine, FakeClock())
     icons = w.log_panel._text.toHtml().count('pylzr-icon:triangle-alert')
-    stall(w.engine, clock)
+    stall(w.app.engine, clock)
     text = log_text(harness)
     assert 'no sound from "Fake Mic" for 2 s' in text
     assert 'Check the audio interface' in text
     assert 'click ↻ next to Device in Settings' in text
     assert w.log_panel._text.toHtml().count('pylzr-icon:triangle-alert') == icons + 1
     harness.feed(tone_chunks(1, (440, 1000)))
-    w.engine._check_audio()
+    w.app.engine._check_audio()
     assert '"Fake Mic" is sending sound again.' in log_text(harness)
 
 
@@ -331,22 +331,22 @@ def test_choosing_a_device_from_no_input_opens_and_captures_it(make_window):
     assert w.settings_panel._audio_dot.styleSheet() == _IND_ON
     harness.feed(tone_chunks(2, (440, 1000)))
     assert len(harness.frames) == 2
-    assert w.store.get('audio/device') == 'Fake Line In'
+    assert w.app.store.get('audio/device') == 'Fake Line In'
 
 
 def test_no_stall_warning_without_an_input_device(make_window):
     no_inputs()
     harness = make_window()
     w = harness.window
-    clock = watch_with(w.engine, FakeClock())
+    clock = watch_with(w.app.engine, FakeClock())
     for _ in range(20):                                  # 5 s of checks
         clock.advance(0.25)
-        w.engine._check_audio()
+        w.app.engine._check_audio()
     assert 'no sound from' not in log_text(harness)
     assert w.settings_panel._audio_val.text() == 'No input device'
     plug_in('Fake Mic')
     w.settings_panel._rescan_btn.click()
-    stall(w.engine, clock)
+    stall(w.app.engine, clock)
     assert w.settings_panel._audio_val.text() == 'No audio'
 
 
@@ -356,7 +356,7 @@ def test_closing_from_no_input_releases_portaudio_and_the_fft_thread(make_window
     w = harness.window
     harness.close()
     assert fake_pyaudio.instances[-1].terminated
-    wait_until(lambda: w.engine.fft_thread.isFinished())
+    wait_until(lambda: w.app.engine.fft_thread.isFinished())
 
 
 def test_a_start_with_no_input_keeps_the_saved_device(make_window):
@@ -365,13 +365,13 @@ def test_a_start_with_no_input_keeps_the_saved_device(make_window):
     store.flush()
     no_inputs()
     w = make_window().window
-    assert w.store.get('audio/device') == 'USB Interface'
+    assert w.app.store.get('audio/device') == 'USB Interface'
     plug_in('Fake Mic')
     plug_in('USB Interface')
     w.settings_panel._rescan_btn.click()
-    assert w.engine.audio.device_name == 'USB Interface'
+    assert w.app.engine.audio.device_name == 'USB Interface'
     assert w.settings_panel._audio_val.text() == 'USB Interface'
-    assert w.store.get('audio/device') == 'USB Interface'
+    assert w.app.store.get('audio/device') == 'USB Interface'
 
 
 def test_reset_to_defaults_with_no_input_device(make_window):

@@ -1,9 +1,12 @@
 import threading
+from collections.abc import Mapping
+from types import MappingProxyType
 
 import rtmidi as midi
 from PyQt5.QtCore import QTimer
-from ..core import MIDI_PORT_NAME
+from ..core import DM_SEMITONE_OFFSET, MIDI_PORT_NAME, MIDI_SPACE_NOTE
 from ..core.app_logger import get_logger
+from ..core.cues import Cue, KeyCue, ModeCue
 
 log = get_logger('midi')
 
@@ -23,28 +26,53 @@ _ALL_NOTES_OFF  = 123     # controller 123, value 0: release every sounding note
 _VELOCITY       = 112
 _PANIC_LOCK_TIMEOUT_S = 0.1   # don't wait longer than this on a send stuck in the driver
 
+# Cue → note (docs/design/cue-abstraction.md). Sound mode's 4×4 matrix:
+# (low, high) → base note; dual mode adds DM_SEMITONE_OFFSET, except to the quiet cue
+MODE_NOTES: Mapping[tuple[int, int], int] = MappingProxyType({
+    (0, 0): MIDI_SPACE_NOTE, (0, 1): 60, (0, 2): 61, (0, 3): 62,
+    (1, 0): 63,              (1, 1): 64, (1, 2): 65, (1, 3): 66,
+    (2, 0): 67,              (2, 1): 68, (2, 2): 69, (2, 3): 70,
+    (3, 0): 71,              (3, 1): 72, (3, 2): 73, (3, 3): 74,
+})
+_FIRST_KEY_NOTE = 60   # C3: the first key's note, each next key a semitone higher (60 → 107)
+
+# SPACE (106): the quiet cue's note and the SPACE key's. SoundSwitch's
+# blackout look is mapped to it; the emergency stop sends it in MIDI mode.
+BLACKOUT_NOTE = MIDI_SPACE_NOTE
+
+
+def note_for(cue: Cue) -> int:
+    """The MIDI note that plays `cue`."""
+    if isinstance(cue, ModeCue):
+        return MODE_NOTES[cue.low, cue.high] + (DM_SEMITONE_OFFSET if cue.dual else 0)
+    if isinstance(cue, KeyCue):
+        return _FIRST_KEY_NOTE + cue.index
+    raise TypeError(f'not a cue: {cue!r}')
+
 
 class MIDIOutput:
-    """MIDI output port (a core.protocols.NoteOutput).
+    """MIDI output port (a core.protocols.CueOutput).
 
     Port selection is the same on every OS:
       1. an existing port whose name contains MIDI_PORT_NAME (e.g. a loopMIDI
          port on Windows, which appears as 'PyLZR-MIDI 1'), else
       2. a virtual port named MIDI_PORT_NAME, if the backend supports one.
     Starts disconnected — call open(default_port()) to connect. While
-    disconnected press_note() is a no-op. list_ports()/open() let the UI pick
-    any other port.
+    disconnected send() and press_note() are no-ops. list_ports()/open() let
+    the UI pick any other port.
 
-    press_note() sends a Note ON followed by a Note OFF after 50 ms (the OFF
-    is scheduled on the Qt event loop, so a QApplication must be running).
+    send(cue) plays the cue's note, note_for(cue). press_note() is the note
+    itself: a Note ON followed by a Note OFF after 50 ms (the OFF is
+    scheduled on the Qt event loop, so a QApplication must be running).
 
     panic() is the emergency stop: all notes off, then optionally a note, from
     any thread (sends are serialised by a lock, since rtmidi doesn't promise
     thread safety).
 
-    last_note is the last Note ON sent on the port. press_note(skip_if_last=
-    True) and panic() don't repeat it (design Q21), so SPACE never reaches
-    SoundSwitch twice in a row from sound mode and the emergency stop.
+    last_note is the last Note ON sent on the port. The quiet cue (send(),
+    through press_note(skip_if_last=True)) and panic() don't repeat it
+    (design Q21), so SPACE never reaches SoundSwitch twice in a row from
+    sound mode and the emergency stop.
     """
 
     def __init__(self):
@@ -120,8 +148,19 @@ class MIDIOutput:
         self.port_label = None
         self.port_name  = 'Not connected'
 
+    def send(self, cue: Cue):
+        """Play `cue`'s note: Note ON now, OFF 50 ms later. ASSUMPTION(Q21):
+        the quiet cue is not sent when SPACE is already the last note on the
+        port (e.g. the emergency stop's); the SPACE key always is."""
+        note = note_for(cue)                  # first: a wrong cue raises even with no port open
+        if self.midiout is None:
+            return
+        log.debug(f'MIDI: {cue!r} → note {note}')
+        self.press_note(note, skip_if_last=isinstance(cue, ModeCue) and cue.quiet)
+
     def press_note(self, note: int, *, skip_if_last: bool = False):
-        """Note ON now, Note OFF 50 ms later. skip_if_last: send nothing if
+        """The note-level send (send() plays cues through it): Note ON now,
+        Note OFF 50 ms later. skip_if_last: send nothing if
         `note` is already the last note sent on this port (checked and sent as
         one step under the send lock, so the emergency stop on another thread
         can't slip in between; ASSUMPTION(Q21))."""

@@ -4,7 +4,10 @@ import threading
 import pytest
 import rtmidi as fake_rtmidi
 
-from pylzr.midi import MIDIOutput
+from PyQt5.QtCore import Qt
+
+from pylzr.core.cues import KeyCue, ModeCue
+from pylzr.midi import BLACKOUT_NOTE, MIDIOutput, key_cue, note_for
 from pylzr.midi.midi_output import VIRTUAL_LABEL
 
 from helpers import wait_for_note_offs, wait_until
@@ -276,4 +279,78 @@ def test_panic_and_a_skipping_press_on_two_threads_send_space_once():
     stopper.join()
     assert note_ons_sent() == [SPACE]
     assert result['panic'] is False
+    wait_for_note_offs()
+
+
+# ── Cues (D3 prep 1) ─────────────────────────────────────────────────────────
+
+# (low_mode, high_mode) -> MIDI note with dual mode off. (0, 0) is "SPACE".
+# Written out here, not read from MODE_NOTES, so the table is checked independently.
+BASE_NOTES = {
+    (0, 0): 106, (0, 1): 60, (0, 2): 61, (0, 3): 62,
+    (1, 0): 63,  (1, 1): 64, (1, 2): 65, (1, 3): 66,
+    (2, 0): 67,  (2, 1): 68, (2, 2): 69, (2, 3): 70,
+    (3, 0): 71,  (3, 1): 72, (3, 2): 73, (3, 3): 74,
+}
+DUAL_MODE_OFFSET = 15
+
+MODE_CUES = [ModeCue(low, high, dual) for (low, high) in BASE_NOTES for dual in (False, True)
+             if not (dual and (low, high) == (0, 0))]
+
+
+@pytest.mark.parametrize('cue', MODE_CUES, ids=repr)
+def test_note_for_every_mode_cue(cue):
+    expected = BASE_NOTES[cue.low, cue.high] + (DUAL_MODE_OFFSET if cue.dual else 0)
+    assert note_for(cue) == expected
+
+
+def test_key_cue_notes_run_from_60_to_107():
+    assert [note_for(KeyCue(i)) for i in range(48)] == list(range(60, 108))
+
+
+def test_note_for_refuses_what_is_not_a_cue():
+    with pytest.raises(TypeError):
+        note_for(64)
+
+
+def test_blackout_note_is_the_space_key_and_the_quiet_cue():
+    assert BLACKOUT_NOTE == 106
+    assert note_for(ModeCue(0, 0)) == BLACKOUT_NOTE
+    assert note_for(key_cue(int(Qt.Key_Space))) == BLACKOUT_NOTE
+
+
+def test_send_plays_the_cues_note():
+    m = connect(MIDIOutput())
+    m.send(ModeCue(2, 0, True))
+    wait_for_note_offs()
+    assert [msg for _, msg in fake_rtmidi.sent] == [[0x90, 82, 112], [0x80, 82, 0]]
+
+
+def test_send_while_disconnected_sends_nothing():
+    m = MIDIOutput()
+    m.send(KeyCue(0, '1'))
+    assert fake_rtmidi.sent == []
+
+
+def test_only_the_quiet_cue_is_not_repeated():
+    m = connect(MIDIOutput())
+    quiet, space_key = ModeCue(0, 0), KeyCue(46, 'SPACE')
+    m.send(quiet)
+    m.send(quiet)
+    assert note_ons_sent() == [SPACE]
+    m.send(ModeCue(2, 0, True))
+    m.send(quiet)
+    assert note_ons_sent() == [SPACE, 82, SPACE]
+    m.send(space_key)                            # the keyboard: never skipped
+    m.send(space_key)
+    assert note_ons_sent() == [SPACE, 82, SPACE, SPACE, SPACE]
+    wait_for_note_offs()
+
+
+def test_send_logs_the_note_at_debug(caplog):
+    m = connect(MIDIOutput())
+    with caplog.at_level('DEBUG', logger='pylzr'):
+        m.send(KeyCue(13, 'q'))
+    lines = [r.getMessage() for r in caplog.records if r.name == 'pylzr.midi' and r.levelname == 'DEBUG']
+    assert lines == ["MIDI: KeyCue(index=13, name='q') → note 73"]
     wait_for_note_offs()

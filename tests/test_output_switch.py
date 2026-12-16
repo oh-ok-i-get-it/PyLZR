@@ -1,16 +1,15 @@
 import pytest
 
+from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.core.output_switch import OutputSwitch
 
 
 class Recorder:
     def __init__(self):
-        self.notes = []
-        self.skips = []      # skip_if_last per note
+        self.cues = []
 
-    def press_note(self, note, *, skip_if_last=False):
-        self.notes.append(note)
-        self.skips.append(skip_if_last)
+    def send(self, cue):
+        self.cues.append(cue)
 
 
 @pytest.fixture
@@ -28,25 +27,25 @@ def switch(midi, dmx):
     return OutputSwitch({'MIDI': midi, 'DMX': dmx}, 'MIDI')
 
 
-def test_notes_go_only_to_the_active_output(switch, midi, dmx):
-    switch.press_note(60)
-    assert midi.notes == [60] and dmx.notes == []
+def test_cues_go_only_to_the_active_output(switch, midi, dmx):
+    switch.send(KeyCue(0))
+    assert midi.cues == [KeyCue(0)] and dmx.cues == []
     assert switch.active == 'MIDI' and switch.current is midi
 
 
-def test_select_reroutes_later_notes(switch, midi, dmx):
+def test_select_reroutes_later_cues(switch, midi, dmx):
     switch.select('DMX')
-    switch.press_note(61)
+    switch.send(KeyCue(1))
     switch.select('MIDI')
-    switch.press_note(62)
-    assert midi.notes == [62] and dmx.notes == [61]
+    switch.send(KeyCue(2))
+    assert midi.cues == [KeyCue(2)] and dmx.cues == [KeyCue(1)]
 
 
 def test_unknown_name_is_rejected_and_keeps_the_current_output(switch, midi):
     with pytest.raises(KeyError, match='DMX2'):
         switch.select('DMX2')
-    switch.press_note(63)
-    assert switch.active == 'MIDI' and midi.notes == [63]
+    switch.send(KeyCue(3))
+    assert switch.active == 'MIDI' and midi.cues == [KeyCue(3)]
 
 
 def test_initial_output_must_exist(midi):
@@ -71,8 +70,8 @@ def test_later_changes_to_the_given_dict_dont_leak_in(midi, dmx):
         switch.select('DMX')
 
 
-def test_skip_if_last_is_forwarded_to_the_active_output(switch, midi, dmx):
-    switch.press_note(106, skip_if_last=True)
-    switch.press_note(60)
-    assert list(zip(midi.notes, midi.skips, strict=True)) == [(106, True), (60, False)]
-    assert dmx.notes == []
+def test_the_cue_is_forwarded_unchanged(switch, midi, dmx):
+    quiet = ModeCue(0, 0)
+    switch.send(quiet)
+    assert len(midi.cues) == 1 and midi.cues[0] is quiet
+    assert dmx.cues == []

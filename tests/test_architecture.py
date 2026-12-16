@@ -17,7 +17,7 @@ SRC      = Path(__file__).resolve().parents[1] / 'src'
 FIXTURES = SRC / 'pylzr' / 'fixtures'
 
 HEAVY = ('PyQt5', 'socket', 'pyaudio', 'rtmidi', 'numpy')
-OTHER_LAYERS = ('gui', 'dmx', 'audio', 'midi', 'analysis', 'engine')
+OTHER_LAYERS = ('gui', 'dmx', 'audio', 'midi', 'analysis', 'engine', 'app')
 
 
 def test_fixtures_package_loads_nothing_heavy():
@@ -80,3 +80,15 @@ def test_import_resolution_helper(tmp_path):
                       '    from PyQt5.QtCore import QTimer\n', encoding='utf-8')
     assert imported_modules(sample) == ['re', 'os.path', 'pylzr.fixtures.attributes', 'pylzr.fixtures.errors',
                                         'pylzr.gui', 'pylzr.dmx', 'PyQt5.QtCore']
+
+
+def test_cues_module_is_pure():
+    """core/cues.py uses only the standard library, so D3's pure
+    fixtures/scenes.py can import it."""
+    assert set(imported_modules(SRC / 'pylzr' / 'core' / 'cues.py')) <= {'dataclasses'}
+
+
+def test_clock_module_is_pure():
+    """core/clock.py uses only the standard library, so D3's Qt-free scene
+    player can import FrameTime (pylzr.dmx would load Qt)."""
+    assert set(imported_modules(SRC / 'pylzr' / 'core' / 'clock.py')) <= {'dataclasses', 'time', 'collections.abc'}

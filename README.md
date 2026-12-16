@@ -33,6 +33,7 @@ pylzr/
 ├── src/
 │   └── pylzr/
 │       ├── __main__.py      # Entry point for console
+│       ├── app.py           # App: owns the subsystems, settings and emergency stop (no widgets)
 │       ├── engine.py        # Audio → FFT → averages → sound mode pipeline (no GUI)
 │       ├── audio/           # PyAudio capture stream (callback mode)
 │       ├── analysis/        # Frequency bands, FFT worker, windowed averages, sound modes
@@ -339,6 +340,7 @@ PyLZR requires:
 - **No microphone?** PyLZR starts without an input device: Settings shows "No input device" and the console says why. Keyboard cues, MIDI and DMX work as usual. Plug one in (or free it from the program using it), then click **↻** or choose it in the Device list.
 - **Spectrum:** Plotted against true frequencies. Yellow = low band (0–172 Hz, drives LOW), blue = mid, magenta = high band (5.5–11 kHz, drives HIGH), grey = 11–22 kHz (shown only).
 - **Performance → Overflow:** Counts audio chunks lost because the computer couldn't keep up. It should stay at 0.
+- **Performance → DMX Late:** Counts DMX frames sent late since DMX mode started, because working out the look took longer than 10 ms. It should stay at 0 (and does until scenes arrive in v0.7.0).
 
 ## Development and Contribution
 

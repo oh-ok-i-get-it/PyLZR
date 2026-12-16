@@ -3,15 +3,15 @@ from collections.abc import Callable
 from PyQt5.QtCore import Qt
 
 from ..core.app_logger import Tone, get_logger
-from ..core.protocols import NoteOutput
+from ..core.cues import KEY_COUNT, KeyCue
+from ..core.protocols import CueOutput
 
 log = get_logger('keys')
 
-_FIRST_NOTE = 60  # C3
-
-# Keyboard keys in note order: the first key sends _FIRST_NOTE, each next key
-# one semitone higher (60 → 107). Shift is not here: the main window uses it
-# to toggle sound mode.
+# Keyboard keys in cue order: a key's cue is KeyCue(its index, its name).
+# The MIDI output plays index 0 as note 60, each next key one semitone higher
+# (midi_output.note_for). Shift is not here: the main window uses it to
+# toggle sound mode.
 _KEYS = [
     (Qt.Key_1, '1'), (Qt.Key_2, '2'), (Qt.Key_3, '3'), (Qt.Key_4, '4'), (Qt.Key_5, '5'),
     (Qt.Key_6, '6'), (Qt.Key_7, '7'), (Qt.Key_8, '8'), (Qt.Key_9, '9'), (Qt.Key_0, '0'),
@@ -28,28 +28,32 @@ _KEYS = [
     (Qt.Key_Space, 'SPACE'), (Qt.Key_Return, 'ENTER'),
 ]
 
-# Qt key code -> (MIDI note, display name)
-_KEY_TO_NOTE = {int(key): (_FIRST_NOTE + i, name) for i, (key, name) in enumerate(_KEYS)}
+assert len(_KEYS) == KEY_COUNT
 
-# SPACE's note (106). SoundSwitch's blackout look is mapped to it; the emergency stop sends it in MIDI mode.
-BLACKOUT_NOTE = _KEY_TO_NOTE[int(Qt.Key_Space)][0]
+# Qt key code -> (index, display name)
+_KEY_INDEX = {int(key): (i, name) for i, (key, name) in enumerate(_KEYS)}
+
+
+def key_cue(qt_key: int) -> KeyCue | None:
+    """The cue for a Qt key code, or None if the key isn't mapped."""
+    mapping = _KEY_INDEX.get(qt_key)
+    return None if mapping is None else KeyCue(*mapping)
 
 
 class KeyboardMapper:
-    """Routes Qt key codes to MIDI notes via a static lookup table.
+    """Routes Qt key codes to KeyCues via a static lookup table.
 
     handle_key() is a no-op while is_blocked() returns True (sound mode on).
     """
 
-    def __init__(self, output: NoteOutput, is_blocked: Callable[[], bool]):
+    def __init__(self, output: CueOutput, is_blocked: Callable[[], bool]):
         self._output = output
         self._is_blocked = is_blocked
 
     def handle_key(self, key_num: int):
         if self._is_blocked():
             return
-        mapping = _KEY_TO_NOTE.get(key_num)
-        if mapping is not None:
-            note, name = mapping
-            log.info(f'Key: {name} → MIDI {note}', extra={'tone': Tone.KEY})
-            self._output.press_note(note)
+        cue = key_cue(key_num)
+        if cue is not None:
+            log.info(f'Key: {cue.name}', extra={'tone': Tone.KEY})     # Q31: the note is the output's business
+            self._output.send(cue)

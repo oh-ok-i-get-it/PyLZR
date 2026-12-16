@@ -89,3 +89,42 @@ def test_clear_resets_base_but_keeps_overrides(uni):
     uni.set_overrides(2, [77])
     uni.clear()
     assert uni.frame()[:2] == bytes([0, 77])
+
+
+# ── set_channels: the frame source's form (D3 prep 3) ────────────────────────
+
+def test_set_channels_sets_each_channel(uni):
+    uni.set_channels({1: 200, 37: 9, 512: 255})
+    frame = uni.frame()
+    assert (frame[0], frame[36], frame[511]) == (200, 9, 255)
+    assert sum(frame) == 200 + 9 + 255                 # nothing else changed
+
+
+def test_set_channels_with_nothing_changes_nothing(uni):
+    uni.set_range(1, [5])
+    uni.set_channels({})
+    assert uni.frame()[:2] == bytes([5, 0])
+
+
+@pytest.mark.parametrize('values, error', [
+    ({0: 1}, ValueError), ({513: 1}, ValueError), ({1: -1}, ValueError), ({1: 256}, ValueError),
+    ({True: 1}, TypeError), ({1: True}, TypeError), ({1.0: 1}, TypeError), ({1: 1.5}, TypeError),
+], ids=['channel-0', 'channel-513', 'value-minus-1', 'value-256', 'True-key', 'True-value', 'float-key',
+        'float-value'])
+def test_set_channels_refuses(uni, values, error):
+    with pytest.raises(error):
+        uni.set_channels(values)
+
+
+def test_set_channels_is_all_or_nothing(uni):
+    with pytest.raises(ValueError):
+        uni.set_channels({1: 200, 2: 999})
+    assert uni.frame() == bytes(512)
+
+
+def test_set_channels_leaves_the_overrides_winning(uni):
+    uni.set_overrides(1, [7])
+    uni.set_channels({1: 200, 2: 100})
+    assert uni.frame()[:2] == bytes([7, 100])
+    uni.clear_overrides()
+    assert uni.frame()[:2] == bytes([200, 100])

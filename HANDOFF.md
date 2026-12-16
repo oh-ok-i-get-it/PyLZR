@@ -2,10 +2,147 @@
 
 ## Current state
 
-Branch `hayden/components-pt3`. Tasks 1–10 are committed (Task 7 as `4db39f7`, Task 8 as `39dfa7f`, Task 9 as
-`789f0e8`, Task 10 as `8acfb1f`), the audit as `ffc3c35`. D2 and D2.5 are done: the branch is v0.6.0.
+Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
+(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`, and the
+Task 13 plan as `91b9631`.
 
-**Task 11 (CI fixes: Python 3.11 and fresh Windows checkouts) is built, not committed.** Plan:
+**Task 14 (the pull-model frame clock, I4) is built, not committed.** Its plan was committed as `da558bc`
+(`docs/plans/task-14-frame-clock.md`). Suite: 1658 passed (1621 + 37, as planned). With it, D3 prep is done.
+
+What changed (Task 14), as in the plan's §2:
+- New `core/clock.py` (pure): `FrameTime(seconds, frame, dt)`, `FrameClock` (`now` injectable; `seconds` never goes
+  back; ASSUMPTION(Q39): `start()` restarts it), `FrameSource`.
+- `dmx/universe.py`: `set_channels({channel: value})`, all or nothing, ints only.
+- `dmx/dmx_output.py`:
+  - `set_frame_source`, and the `clock=` keyword;
+  - `_tick` asks the source (not while an emergency stop is in force), then sends;
+  - a failure holds the last look, and 3 in a row call `panic()`;
+  - a source over `SOURCE_BUDGET_MS` (10) is counted: `frame_overrun(late frames since start())`, and `start()`
+    emits 0 (ASSUMPTION(Q37));
+  - the first failure and the first late frame after each `start()` are logged.
+- `gui/settings_panel.py`: a "DMX Late" readout in Performance (`set_dmx_late`). `gui/main_window.py` wires it.
+- README: "Performance → DMX Late".
+- Nothing installs a source yet: D3 does.
+- Tests: new `test_clock.py` (7); `test_dmx_universe.py` +12; `test_dmx_output.py` +15; `test_settings_panel.py`,
+  `test_main_window_dmx.py` and `test_architecture.py` +1 each.
+
+Results (Task 14):
+- `pytest -q`: 1658 passed, three runs in a row (16.53 s, 16.67 s, 16.15 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- `git grep set_frame_source src` finds only the definition (and the docstring).
+- Regression table (plan §7.4, `scratchpad/regress14.py`): all 13 rows, 15 test runs, caught as test failures (exit
+  1, not an import error). Every file was restored byte for byte (`git diff --stat` identical before and after).
+- Manual check (plan §7.5, optional) **not run**.
+- No deviation from the plan, except `test_start_emits_zero_overruns`: its source is late on every frame, so it checks
+  `[0, 1, 0, 1]` (each start emits 0, then counts its first, late, frame).
+
+**Task 13 (the app object, I3 with I10 and P11) is committed as `7a4bbdb`.** Plan: `docs/plans/task-13-app-object.md`.
+Suite: 1621 passed (1596 + 25, as planned).
+
+What changed (Task 13), as in the plan's §2:
+- New `src/pylzr/app.py`: `App(QObject)` and `APP_KEYS`.
+  - It owns the store, the library, MIDI, discovery, DMX, the switch, the engine, the key mapper, the emergency
+    stop's registrations and the SPACE arm (moved word for word).
+  - `startup_log`: what `__init__` logged, which the window replays into its console.
+  - `start()` applies the saved settings through `_apply_…` methods that don't save, then emits `settings_applied`.
+    `shutdown()` runs the close order and is idempotent.
+  - The commands and signals are those in the plan's table.
+- `gui/main_window.py`: `MainWindow(app)`, a view.
+  - It shows `settings_applied` with its panels' signals blocked.
+  - It keeps the display-only keys (Q35) and the tester.
+  - `_show_fixtures` builds one rig (I10).
+  - `closeEvent` calls `app.shutdown()`, then closes the tester.
+- `dmx/discovery.py` (P11): `set_watching` and `_update_drain`. The 50 ms read timer runs only while a search runs or
+  in DMX mode.
+- `__main__.py`: `App(safety=)` → `MainWindow(app)` → `app.start()` → `show()`.
+- Tests:
+  - new `test_app.py` (20);
+  - `test_discovery.py` +3, and the ping test sets watching first;
+  - +1 each in `test_main_window_fixtures.py` (I10) and `test_settings_store.py` (a restart writes nothing);
+  - `'app'` is in `test_architecture`'s `OTHER_LAYERS`;
+  - `conftest` (`make_window` builds an `App`; the network fakes patch `pylzr.app`), `helpers.WindowHarness`
+    (through `window.app`; it also deletes the app);
+  - 149 `w.<subsystem>` uses became `w.app.<subsystem>`;
+  - `test_safety`: the class swap is on the app; the `main()` stub records `qapp, App, window, start, show`.
+
+Results (Task 13):
+- `pytest -q`: 1621 passed, three runs in a row (16.53 s, 16.94 s, 18.32 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- No `<window>.<subsystem>` left in the tests (`git grep`), and `main_window.py` builds no subsystem.
+- Regression table (plan §7.4, `scratchpad/regress13.py`): all 13 rows, 16 test runs, caught. Every file was restored
+  byte for byte (`git diff --stat` identical before and after).
+- Manual check (plan §7.5, optional) **not run**.
+
+Deviations from the plan (also in the design note's "As built"):
+- Built in one pass, not six green steps: no interim aliases. The suite passed unchanged in count (1596) right after
+  the move, before any new test.
+- `main_window.py` imports `App` only for type hints: `pylzr.app` imports `gui.settings_store`, which loads the `gui`
+  package, so a runtime import would go in a circle.
+- The regression table was corrected in the plan (§7.4):
+  - the "no replay" row can only be caught by the no-input test, since fixture problems are now logged in
+    `start()`, after the window's handler is attached;
+  - the "recorder left attached" row is caught by `test_app.py` #6;
+  - #18 checks that a second `shutdown()` reaches no subsystem, since each close is already idempotent and sends
+    nothing extra.
+
+**Task 12 (cues instead of MIDI note numbers, I2) is committed as `fb86399`.** Plan: `docs/plans/task-12-cues.md`.
+Suite: 1596 passed (1535 + 61, as planned).
+
+What changed (Task 12), as in the plan's §2:
+- New `core/cues.py`: `ModeCue(low, high, dual)`, `KeyCue(index, name)`, `Cue`. They are frozen and hashable. Modes
+  outside 0–3 are refused, and so is a dual quiet cue.
+- `core/protocols.py`: `CueOutput.send(cue)` replaces `NoteOutput`. `OutputSwitch.send` replaces `press_note`.
+- `midi/midi_output.py`:
+  - `MODE_NOTES`, `note_for(cue)`, `BLACKOUT_NOTE` (moved from `key_map`);
+  - `MIDIOutput.send(cue)`, which carries ASSUMPTION(Q21): only the quiet cue asks not to be repeated;
+  - `press_note` kept as the note-level method.
+- `midi/key_map.py`: `key_cue(qt_key)`. The keyboard sends `KeyCue`s and logs `Key: q`.
+- `analysis/sound_mode.py`: `MODE_MAP` gone. It sends `ModeCue`s and logs `SoundMode: LOW=2 HIGH=0 | DualMode=2`
+  (Q31).
+- `dmx/dmx_output.py`: `send(cue)` and `set_cue_handler()`. The handler is called only while sending; with none,
+  the cue is logged at DEBUG.
+- `engine.py`: types.
+- Tests:
+  - new `test_cues.py` (15);
+  - new sections in `test_midi_output.py` (38), `test_dmx_output.py` (+4), `test_key_map.py` (+2),
+    `test_sound_mode.py` (+1), `test_architecture.py` (+1);
+  - the test doubles in `test_sound_mode.py`, `test_key_map.py`, `test_output_switch.py` and `test_engine.py`
+    record cues (`test_engine`'s `notes` is now `note_for` of each cue).
+
+Results (Task 12):
+- `pytest -q`: 1596 passed, three runs in a row (14.93 s, 14.83 s, 15.09 s). `ruff check .`: clean.
+  `tests/golden/` unchanged; the golden pipeline test passes unchanged.
+- `git grep` finds `press_note` only in `midi_output.py` and `test_midi_output.py`, and no `NoteOutput`, `MODE_MAP`,
+  `_KEY_TO_NOTE` or `_FIRST_NOTE` in `src/` or `tests/`.
+- Regression table (plan §7.5, `scratchpad/regress12.py`): all 10 rows caught. Every file was restored byte for byte
+  (`git diff --stat` identical before and after).
+- One deviation from the plan's order: `key_cue()` came in step 2, not step 4, since the `BLACKOUT_NOTE` test needs
+  it. Nothing else differed.
+- Manual check (plan §7.6, optional) **not run**: MIDI mode with SoundSwitch.
+
+The planning step (now committed as `54c6321`):
+- `PLAN.md`, rewritten: Tasks 12–14, the three D3 prep refactors (I2, I3, I4). The old plan is in
+  `git show f5f4232:PLAN.md`.
+- `docs/plans/task-12-cues.md`: the in-depth plan for Task 12 (cues instead of MIDI note numbers). Tasks 13 and 14
+  get theirs when they start.
+- `docs/design/cue-abstraction.md`: brought up to date with D2.5.
+  - The SPACE repeat rule (Q21) moves into `MIDIOutput.send`.
+  - `MIDIOutput.press_note` stays as the note-level method.
+  - The questions are numbered Q29–Q31.
+- `docs/AUDIT.md` (the I2–I4 rows, two stale statuses) and `ROADMAP.md` (D3 prep items name their tasks).
+
+Decided while planning (15 Dec 2026):
+- Q31: sound mode's and the keyboard's console lines drop the MIDI note (`SoundMode: LOW=2 HIGH=0 | DualMode=2`,
+  `Key: q`). The MIDI output logs the note at DEBUG.
+- Only Task 12 gets its in-depth plan now.
+
+Still assumptions for Task 12:
+- Q29: a key cue is its index; its name is for logs.
+- Q30: `ModeCue` carries no averages.
+
+The Task 11 notes below are kept for reference.
+
+**Task 11 (CI fixes: Python 3.11 and fresh Windows checkouts) is committed as `78752e2`.** Plan:
 `docs/plans/task-11-ci-fixes.md` (`cfe2f73`). Suite: 1535 passed (1533 + 2, as planned).
 
 What changed (Task 11), as in the plan's §2:
@@ -38,8 +175,8 @@ Results (Task 11):
     test.
   - A `= dict()` default in a throwaway dataclass: #1 fails and names `Throwaway.things`.
   - Every file was restored byte for byte.
-- **Still to check after your push:** every CI job on the PR (I can't see CI from here). Another machine's old
-  working copy may still have a CRLF binding until that file is checked out again.
+- The PR was merged (`f5f4232`); its CI results weren't checked from here. Another machine's old working copy may still have a CRLF
+  binding until that file is checked out again.
 
 Component 11 is planned (`a4f7465`, Task 9's plan `c36ba5e`): `docs/design/d2-patterns-tab.md` (open questions
 Q23–Q27), `docs/plans/task-8-pattern-cell.md`, `docs/plans/task-9-patterns-tab.md`.
@@ -227,9 +364,13 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 11 (built, not committed), then push and check that every CI job on the PR passes. Still open from
-Task 10: decide Q28 (item 30 below). Once CI is green, merging the branch as v0.6.0 is your call. Then the D3 prep
-refactors, in the order in `ROADMAP.md`.
+Review and commit Task 14. D3 prep is then done: merging `hayden/scenes-prep-refactors` is your call. Then D3
+(`docs/design/d3-scenes.md`): its Q6 (what an audio stall does in DMX mode once scenes drive the laser) must be
+decided before its playback step. Still open:
+- Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
+- Q32–Q35 (Task 13, `docs/design/app-object.md`);
+- Q36–Q39 (Task 14, `docs/design/frame-clock.md`);
+- Q28 (Task 10, item 30 below).
 
 Still open from Task 9: decide Q23–Q27 (`docs/design/d2-patterns-tab.md`; each is built as its assumption and
 marked in the code), and the Patterns tab hardware check (Task 9 plan §8.6).

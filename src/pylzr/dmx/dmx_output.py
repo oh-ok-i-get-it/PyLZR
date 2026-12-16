@@ -8,6 +8,8 @@ from PyQt5.QtCore import QObject, QTimer, Qt, pyqtSignal
 
 from ..core import DMX_CHANNELS, DMX_DEFAULT_NODE_IP, DMX_REFRESH_HZ
 from ..core.app_logger import Tone, get_logger
+from ..core.clock import FrameClock, FrameSource, FrameTime
+from ..core.cues import Cue
 from .artnet   import ARTNET_PORT, PollReply, PortAddress, build_artdmx, next_sequence
 from .nodes    import NodeWatch
 from .udp      import UdpSender
@@ -30,6 +32,11 @@ _PANIC_RETRY_TIMEOUT_S = 0.1    # if it gave up, it then waits this long for tha
 # 2.5–3 s); an answer counts for 10 s, so one lost reply doesn't matter.
 PING_TICKS   = 3 * DMX_REFRESH_HZ
 ANSWER_TICKS = 10 * DMX_REFRESH_HZ
+
+# The frame source (docs/design/frame-clock.md). ASSUMPTION(Q37): a slower
+# source is only counted and logged; its frame still goes out, late.
+SOURCE_BUDGET_MS    = 10
+MAX_SOURCE_FAILURES = 3     # failed frames in a row: emergency stop (panic())
 
 # Address blocks that can't share a network segment. Packets for a node in
 # one block leaving from an address in another went to a router, not down
@@ -61,7 +68,7 @@ def status_for(error: str | None, source: str | None, node_ip: str,
 
 
 class DMXOutput(QObject):
-    """DMX over Art-Net to one node (a core.protocols.NoteOutput).
+    """DMX over Art-Net to one node (a core.protocols.CueOutput).
 
     Holds a DMXUniverse and, while started, sends it to the node
     DMX_REFRESH_HZ times a second (DMX is a continuous stream: the node and
@@ -94,19 +101,30 @@ class DMXOutput(QObject):
     sending, and its answers make the state 'connected'. Some nodes never
     answer; they stay 'sending' and work just the same.
 
-    press_note() accepts cues so DMX can stand in for MIDI; it does nothing
-    until scenes exist (a later phase).
+    send() accepts cues so DMX can stand in for MIDI. It hands them to the
+    cue handler (the scene player, D3) and does nothing without one.
+
+    The base layer comes from the frame source (set_frame_source; D3: the
+    scene player's frame), asked on every tick with that tick's FrameTime from
+    one clock restarted by start(). Without one, the base stays as it is. A
+    failing source holds the last look (the frame still goes out);
+    MAX_SOURCE_FAILURES in a row call panic(). A source slower than
+    SOURCE_BUDGET_MS is counted: frame_overrun(late frames since start()),
+    and start() emits 0. The first failure and the first late frame after
+    each start() are logged.
     """
 
     status_changed = pyqtSignal(str, str)   # state, detail
+    frame_overrun  = pyqtSignal(int)        # frames late because of the source, since start(); start() emits 0
     _stop_requested = pyqtSignal()           # from panic(), any thread: stop() runs on this object's thread
 
     def __init__(self, node_ip: str = DMX_DEFAULT_NODE_IP, port: PortAddress | None = None,
                  parent: QObject | None = None,
                  socket_factory: Callable[..., socket.socket] = socket.socket,
-                 discovery=None):
+                 discovery=None, clock: FrameClock | None = None):
         """port: Net:SubNet:Universe (default 0:0:0). An invalid node_ip
-        raises ValueError. discovery: see above; None = never ask the node."""
+        raises ValueError. discovery: see above; None = never ask the node.
+        clock: the frame clock (tests inject one)."""
         super().__init__(parent)
         self.universe = DMXUniverse()
         self.port = port or PortAddress()
@@ -126,6 +144,14 @@ class DMXOutput(QObject):
         self._resumed_id  = 0                # the latest panic() start() has resumed from (GUI thread)
         self._may_be_lit  = False            # True from just before start()'s first frame until stop()'s blackout
         self.state, self.detail = 'off', 'Off'
+        self._cue_handler: Callable[[Cue], None] | None = None
+
+        self._clock = clock if clock is not None else FrameClock()
+        self._clock.start()                  # so a _tick() before start() works; start() restarts it
+        self._frame_source: FrameSource | None = None
+        self._source_failures = 0            # in a row
+        self._failure_logged = False         # since start()
+        self._overruns = 0                   # since start()
 
         self._discovery = discovery
         self._watch = NodeWatch(PING_TICKS, ANSWER_TICKS)
@@ -189,6 +215,9 @@ class DMXOutput(QObject):
         self._resumed_id = self._stopped_id   # resumes only from panics a stop() has run after
         self._ticks = 0
         self._watch.restart()
+        self._clock.start()             # ASSUMPTION(Q39): frame time restarts with every start()
+        self._source_failures, self._failure_logged, self._overruns = 0, False, 0
+        self.frame_overrun.emit(0)
         self._check_route()
         self._may_be_lit = True         # before the first frame, so a panic() from now on blacks out
         self._timer.start()
@@ -293,9 +322,26 @@ class DMXOutput(QObject):
     def clear_test_values(self):
         self.universe.clear_overrides()
 
-    def press_note(self, note: int, *, skip_if_last: bool = False):
-        # skip_if_last is ignored: no SPACE look to toggle (D3's cue→scene is idempotent)
-        log.debug(f'DMX: cue {note} (no scenes yet — nothing to show)')
+    def set_cue_handler(self, handler: Callable[[Cue], None] | None):
+        """What send() hands cues to (D3: the scene player's on_cue). None:
+        cues are only logged."""
+        self._cue_handler = handler
+
+    def set_frame_source(self, source: FrameSource | None):
+        """What sets the base layer on every tick (D3: the scene player's
+        frame). None: the base layer stays as it is."""
+        self._frame_source = source
+        self._source_failures = 0
+
+    def send(self, cue: Cue):
+        """A cue (a core.protocols.CueOutput). Goes to the cue handler while
+        sending; otherwise, or with none installed, it's logged at DEBUG and
+        nothing changes. An exception from the handler is not caught here: it
+        reaches the exception hook (emergency stop)."""
+        if self._cue_handler is not None and self.active:
+            self._cue_handler(cue)
+        else:
+            log.debug(f'DMX: cue {cue!r} (no scene player yet — nothing to show)')
 
     # ── Sending ─────────────────────────────────────────────────────────
 
@@ -305,7 +351,46 @@ class DMXOutput(QObject):
             self._check_route()
         if self._watch.tick() and self._discovery is not None:
             self._discovery.ping(self.node_ip)
+        t = self._clock.tick()
+        if self._frame_source is not None and not self._panicked:   # after panic(): the source may be the cause
+            self._pull(t)
         self._send(self.universe.frame())
+
+    def _pull(self, t: FrameTime):
+        """Ask the frame source for this tick's base layer, timed."""
+        began = self._clock.now()
+        try:
+            values = self._frame_source(t)
+            if values is not None:
+                self.universe.set_channels(values)      # all or nothing
+        except Exception as e:
+            self._source_failed(e)
+        else:
+            self._source_failures = 0
+        self._check_budget(self._clock.now() - began)
+
+    def _source_failed(self, error: Exception):
+        """The last look is held; MAX_SOURCE_FAILURES in a row: emergency stop."""
+        self._source_failures += 1
+        if not self._failure_logged:
+            self._failure_logged = True
+            log.error(f'DMX: the frame source failed ({error!r}); the last look is held', exc_info=error)
+        else:
+            log.debug(f'DMX: the frame source failed again ({error!r})')
+        if self._source_failures >= MAX_SOURCE_FAILURES:
+            self._source_failures = 0
+            log.error(f'DMX: the frame source failed {MAX_SOURCE_FAILURES} frames in a row: emergency stop. '
+                      'Switch Control Mode to MIDI and back to DMX to send again.')
+            self.panic()
+
+    def _check_budget(self, seconds: float):
+        if seconds * 1000 <= SOURCE_BUDGET_MS:
+            return
+        self._overruns += 1
+        if self._overruns == 1:
+            log.warning(f'DMX: the frame source took {seconds * 1000:.1f} ms (budget {SOURCE_BUDGET_MS} ms); '
+                        'frames go out late (Settings → Performance counts them)')
+        self.frame_overrun.emit(self._overruns)
 
     def _blackout(self):
         for _ in range(BLACKOUT_REPEATS):

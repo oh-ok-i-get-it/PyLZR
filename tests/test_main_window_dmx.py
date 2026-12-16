@@ -38,8 +38,8 @@ def one_cue_of_loud_audio(harness):
 
 def test_starts_in_midi_mode_sending_no_dmx(harness):
     w = harness.window
-    assert w.output.active == 'MIDI'
-    assert not w.dmx_out.active
+    assert w.app.output.active == 'MIDI'
+    assert not w.app.dmx_out.active
     assert fake_udp.sent == []
     assert not w.settings_panel.dmx._tester_btn.isEnabled()
     assert w.settings_panel._dmx_val.text() == 'Off'
@@ -50,7 +50,7 @@ def test_starts_in_midi_mode_sending_no_dmx(harness):
 def test_dmx_mode_sends_to_the_node_and_shows_status(harness):
     w = harness.window
     set_mode(harness, 'DMX')
-    assert w.output.active == 'DMX' and w.dmx_out.active
+    assert w.app.output.active == 'DMX' and w.app.dmx_out.active
     assert dmx_packets()[0]['to'] == DEFAULT_NODE
     assert w.settings_panel._dmx_val.text() == 'via 10.201.6.50'
     assert w.settings_panel.dmx._tester_btn.isEnabled()
@@ -79,13 +79,13 @@ def test_sound_mode_cues_reach_midi_in_midi_mode(harness):
 def test_leaving_dmx_blacks_out_then_stops(harness, qapp):
     w = harness.window
     set_mode(harness, 'DMX')
-    w.dmx_out.universe.set(1, 255)
-    w.dmx_out._tick()
+    w.app.dmx_out.universe.set(1, 255)
+    w.app.dmx_out._tick()
     set_mode(harness, 'MIDI')
     assert frames()[-3:] == [bytes(512)] * 3
     sent = len(fake_udp.sent)
     qapp.processEvents()
-    assert len(fake_udp.sent) == sent and not w.dmx_out.active
+    assert len(fake_udp.sent) == sent and not w.app.dmx_out.active
     assert w.settings_panel._dmx_val.text() == 'Off'
     assert not w.settings_panel.dmx._tester_btn.isEnabled()
 
@@ -111,7 +111,7 @@ def test_mode_node_and_universe_are_restored_after_restart(make_window):
     fake_udp.sent.clear()
 
     w = make_window().window
-    assert w.output.active == 'DMX' and w.dmx_out.active
+    assert w.app.output.active == 'DMX' and w.app.dmx_out.active
     assert w.settings_panel._mode_combo.currentData() == 'DMX'
     assert w.settings_panel.dmx._node_ip_edit.text() == '10.201.6.101'
     assert {(p['to'], p['sub_uni']) for p in dmx_packets()} == {(('10.201.6.101', 6454), 3)}  # never the default
@@ -129,9 +129,9 @@ def test_reset_returns_to_midi_and_the_default_node(harness):
     set_node(harness, '10.201.6.101', [1, 2, 3])
     set_mode(harness, 'DMX')
     w.settings_panel._reset_btn.click()
-    assert w.output.active == 'MIDI' and not w.dmx_out.active
+    assert w.app.output.active == 'MIDI' and not w.app.dmx_out.active
     assert frames()[-1] == bytes(512)
-    assert (w.dmx_out.node_ip, str(w.dmx_out.port)) == ('10.201.6.100', '0:0:0')
+    assert (w.app.dmx_out.node_ip, str(w.app.dmx_out.port)) == ('10.201.6.100', '0:0:0')
     store = SettingsStore()
     assert {key: store.get(key) for key in DEFAULTS} == DEFAULTS
 
@@ -150,10 +150,10 @@ def test_tester_values_go_out_live_and_clear_on_close(harness):
     assert tester.isVisible()
     tester.channels._start_box.setValue(5)
     tester.channels._sliders[0].setValue(200)
-    w.dmx_out._tick()
+    w.app.dmx_out._tick()
     assert frames()[-1][4] == 200                        # channel 5
     tester.close()
-    w.dmx_out._tick()
+    w.app.dmx_out._tick()
     assert frames()[-1] == bytes(512)
 
 
@@ -168,7 +168,7 @@ def test_leaving_dmx_closes_the_tester(harness):
     tester.channels._sliders[0].setValue(255)
     set_mode(harness, 'MIDI')
     assert not tester.isVisible()
-    assert not harness.window.dmx_out.universe.has_overrides
+    assert not harness.window.app.dmx_out.universe.has_overrides
 
 
 # ── Shutdown ─────────────────────────────────────────────────────────────
@@ -176,7 +176,7 @@ def test_leaving_dmx_closes_the_tester(harness):
 def test_closing_the_app_blacks_out_and_releases_the_socket(harness):
     w = harness.window
     set_mode(harness, 'DMX')
-    w.dmx_out.universe.set(1, 255)
+    w.app.dmx_out.universe.set(1, 255)
     harness.close()
     assert frames()[-3:] == [bytes(512)] * 3
     assert fake_udp.sockets[0].closed == 1               # the sending socket
@@ -188,7 +188,7 @@ def test_blackout_goes_out_before_the_audio_stream_is_closed(harness, monkeypatc
     from pylzr.audio.audio_input import AudioInput
     w = harness.window
     set_mode(harness, 'DMX')
-    w.dmx_out.universe.set(1, 255)
+    w.app.dmx_out.universe.set(1, 255)
     dark_frames_when_audio_closed = []
     original_close = AudioInput.close
 
@@ -230,7 +230,15 @@ def test_node_that_answers_turns_the_indicator_green(harness):
     assert ('10.201.6.100', 6454) in [to for data, to in fake_udp.sent if data == build_artpoll()]   # asked
     fake_udp.arrive(artpollreply(), '10.201.6.100')
     wait_until(lambda: w.settings_panel._dmx_val.toolTip() == 'CR011R answered · via 10.201.6.50')
-    assert w.dmx_out.state == 'connected'
+    assert w.app.dmx_out.state == 'connected'
+
+
+def test_late_dmx_frames_show_in_performance(harness):
+    w = harness.window
+    set_mode(harness, 'DMX')
+    assert w.settings_panel._diag_dmx_late.text() == '0'
+    w.app.dmx_out.frame_overrun.emit(2)
+    assert w.settings_panel._diag_dmx_late.text() == '2'
 
 
 def test_closing_the_app_stops_listening(harness):
@@ -263,13 +271,13 @@ def test_find_asks_every_network_and_the_set_node(harness):
 def test_picking_a_found_node_configures_and_saves_it(harness):
     w = find(harness)
     fake_udp.arrive(artpollreply(ip='10.201.6.120', subnet=1, sw_out=(4,)), '10.201.6.120')
-    w.discovery._finish_search()
+    w.app.discovery._finish_search()
     dmx = w.settings_panel.dmx
     assert dmx._find_btn.isEnabled()
     [action] = dmx._nodes_menu.actions()
     assert action.text() == 'CR011R · 10.201.6.120 · 0:1:4'
     action.trigger()
-    assert (w.dmx_out.node_ip, str(w.dmx_out.port)) == ('10.201.6.120', '0:1:4')
+    assert (w.app.dmx_out.node_ip, str(w.app.dmx_out.port)) == ('10.201.6.120', '0:1:4')
     store = SettingsStore()
     assert (store.get('dmx/node_ip'), store.get('dmx/port_address')) == ('10.201.6.120', [0, 1, 4])
     assert 'DMX: found CR011R · 10.201.6.120 · 0:1:4' in w.log_panel._text.toPlainText()
@@ -277,7 +285,7 @@ def test_picking_a_found_node_configures_and_saves_it(harness):
 
 def test_nothing_found_logs_what_to_check(harness):
     w = find(harness)
-    w.discovery._finish_search()
+    w.app.discovery._finish_search()
     assert 'no Art-Net nodes answered' in w.log_panel._text.toPlainText()
     assert [a.text() for a in w.settings_panel.dmx._nodes_menu.actions()] == [
         'No Art-Net nodes answered (see the log)']
@@ -287,7 +295,7 @@ def test_settings_closed_during_the_search_shows_no_menu(harness):
     w = find(harness)
     w._toggle_settings()                         # closed
     fake_udp.arrive(artpollreply(), '10.201.6.100')
-    w.discovery._finish_search()
+    w.app.discovery._finish_search()
     assert w.settings_panel.dmx._nodes_menu is None
     assert w.settings_panel.dmx._find_btn.isEnabled()
     assert 'DMX: found CR011R · 10.201.6.100 · 0:0:0' in w.log_panel._text.toPlainText()
@@ -295,8 +303,8 @@ def test_settings_closed_during_the_search_shows_no_menu(harness):
 
 def test_search_ends_by_itself_in_the_app(harness):
     w = find(harness)
-    w.discovery._search_timer.setInterval(10)    # instead of 2 s
-    w.discovery._search_timer.start()
+    w.app.discovery._search_timer.setInterval(10)    # instead of 2 s
+    w.app.discovery._search_timer.start()
     wait_until(lambda: w.settings_panel.dmx._find_btn.isEnabled())
 
 
@@ -306,11 +314,11 @@ def test_an_audio_stall_leaves_dmx_alone(harness):
     w = harness.window
     set_mode(harness, 'DMX')
     harness.key(Qt.Key_Shift)                            # sound mode on
-    w.dmx_out.set_test_values(1, [255])                  # what the tester's sliders call
-    clock = watch_with(w.engine, FakeClock())
-    stall(w.engine, clock)
-    assert w.engine.audio_stalled
-    assert w.dmx_out.active and not w.safety.triggered
+    w.app.dmx_out.set_test_values(1, [255])                  # what the tester's sliders call
+    clock = watch_with(w.app.engine, FakeClock())
+    stall(w.app.engine, clock)
+    assert w.app.engine.audio_stalled
+    assert w.app.dmx_out.active and not w.app.safety.triggered
     n = len(dmx_packets())
     wait_until(lambda: len(dmx_packets()) >= n + 2)
     after = frames()[n:]
@@ -325,9 +333,9 @@ def test_dmx_and_the_tester_work_with_no_input_device(make_window):
     fake_pyaudio.devices[:] = [{'index': 0, 'name': 'Fake Speakers', 'maxInputChannels': 0}]
     harness = make_window()
     w = harness.window
-    assert not w.engine.audio.is_open
+    assert not w.app.engine.audio.is_open
     set_mode(harness, 'DMX')
-    w.dmx_out.set_test_values(1, [255])
+    w.app.dmx_out.set_test_values(1, [255])
     n = len(dmx_packets())
     wait_until(lambda: len(dmx_packets()) >= n + 2)
     assert all(f[0] == 255 for f in frames()[n:])

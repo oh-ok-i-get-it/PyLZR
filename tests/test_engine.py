@@ -7,7 +7,9 @@ import pyaudio as fake_pyaudio
 import pytest
 from PyQt5.QtCore import Qt
 
+from pylzr.core.cues import ModeCue
 from pylzr.engine import AudioEngine
+from pylzr.midi import note_for
 
 import pylzr.engine as engine_module
 from helpers import FakeClock, stall, tone_chunks, wait_until, watch_with
@@ -15,12 +17,15 @@ from helpers import FakeClock, stall, tone_chunks, wait_until, watch_with
 
 class RecordingOutput:
     def __init__(self):
-        self.notes = []
-        self.skips = []      # skip_if_last per note
+        self.cues = []
 
-    def press_note(self, note, *, skip_if_last=False):
-        self.notes.append(note)
-        self.skips.append(skip_if_last)
+    def send(self, cue):
+        self.cues.append(cue)
+
+    @property
+    def notes(self) -> list[int]:
+        """The MIDI notes the cues would play."""
+        return [note_for(cue) for cue in self.cues]
 
 
 @pytest.fixture
@@ -225,7 +230,7 @@ def test_a_stall_sends_the_quiet_cue_once(stalls, caplog):
     with caplog.at_level('INFO', logger='pylzr'):
         stall(eng, eng.clock)
         assert eng.output.notes == [82, 106]
-        assert eng.output.skips[-1] is True
+        assert eng.output.cues[-1] == ModeCue(0, 0)     # the quiet cue; not repeating SPACE is the port's job
         assert eng.statuses == [(False, 'No audio')]
         assert eng.audio_stalled
         [warning] = messages(caplog, 'WARNING')

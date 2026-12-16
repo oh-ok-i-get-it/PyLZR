@@ -1,9 +1,10 @@
 import pytest
 from PyQt5.QtCore import Qt
 
-from pylzr.midi import BLACKOUT_NOTE, KeyboardMapper
+from pylzr.core.cues import KEY_COUNT, KeyCue
+from pylzr.midi import BLACKOUT_NOTE, KeyboardMapper, key_cue, note_for
 
-# Every mapped key in order; notes run sequentially from 60.
+# Every mapped key in order: its cue is KeyCue(its index); MIDI plays notes from 60 up.
 MAPPED_KEYS = [
     Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4, Qt.Key_5,
     Qt.Key_6, Qt.Key_7, Qt.Key_8, Qt.Key_9, Qt.Key_0,
@@ -22,10 +23,10 @@ MAPPED_KEYS = [
 
 class FakeOutput:
     def __init__(self):
-        self.notes = []
+        self.cues = []
 
-    def press_note(self, note):
-        self.notes.append(note)
+    def send(self, cue):
+        self.cues.append(cue)
 
 
 def make_mapper(sound_mode_on=False):
@@ -35,17 +36,19 @@ def make_mapper(sound_mode_on=False):
 
 
 @pytest.mark.parametrize('index, key', list(enumerate(MAPPED_KEYS)))
-def test_key_sends_its_note(index, key):
+def test_key_sends_its_cue(index, key):
     mapper, out = make_mapper()
     mapper.handle_key(int(key))
-    assert out.notes == [60 + index]
+    assert out.cues == [KeyCue(index)]
+    assert out.cues[0].name
+    assert note_for(out.cues[0]) == 60 + index             # the MIDI bytes per key are unchanged
 
 
 def test_keys_ignored_while_sound_mode_on():
     mapper, out = make_mapper(sound_mode_on=True)
     for key in MAPPED_KEYS:
         mapper.handle_key(int(key))
-    assert out.notes == []
+    assert out.cues == []
 
 
 @pytest.mark.parametrize('key', [Qt.Key_F1, Qt.Key_Escape, Qt.Key_Backspace, Qt.Key_Control,
@@ -53,11 +56,24 @@ def test_keys_ignored_while_sound_mode_on():
 def test_unmapped_keys_ignored(key):
     mapper, out = make_mapper()
     mapper.handle_key(int(key))
-    assert out.notes == []
+    assert out.cues == []
 
 
 def test_blackout_note_is_space():
     assert BLACKOUT_NOTE == 106
     mapper, out = make_mapper()
     mapper.handle_key(int(Qt.Key_Space))
-    assert out.notes == [BLACKOUT_NOTE]
+    assert out.cues == [KeyCue(46, 'SPACE')] and out.cues[0].name == 'SPACE'
+    assert note_for(out.cues[0]) == BLACKOUT_NOTE
+
+
+def test_the_key_table_has_one_key_per_cue_slot():
+    assert len(MAPPED_KEYS) == KEY_COUNT
+    assert [key_cue(int(key)).index for key in MAPPED_KEYS] == list(range(KEY_COUNT))
+
+
+def test_key_log_line_names_the_key(caplog):
+    mapper, _ = make_mapper()
+    with caplog.at_level('INFO', logger='pylzr'):
+        mapper.handle_key(int(Qt.Key_Q))
+    assert [r.getMessage() for r in caplog.records if r.name == 'pylzr.keys'] == ['Key: q']

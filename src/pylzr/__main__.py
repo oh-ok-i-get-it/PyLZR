@@ -27,12 +27,15 @@ def main():
     install_excepthook(safety, on_handled=lambda: log.warning(KEEP_RUNNING_HINT),
                        on_interrupt=_quit_as_if_closed)
     atexit.register(safety.trigger, 'exit')   # registered after PyQt's import, so it runs before PyQt's own exit cleanup
-    app = QApplication(sys.argv)
-    from .gui import MainWindow, style  # imported here so QApplication exists before any widget module loads
-    style.apply(app)                     # before any window: fonts, palette, stylesheet, plot colours
-    window = MainWindow(safety=safety)
+    qapp = QApplication(sys.argv)
+    from .app import App                # imported here so QApplication exists before any widget module loads
+    from .gui import MainWindow, style
+    style.apply(qapp)                    # before any window: fonts, palette, stylesheet, plot colours
+    app = App(safety=safety)
+    window = MainWindow(app)
+    app.start()                          # after the window listens, so it shows what start() applies
     window.show()
-    sys.exit(app.exec_())
+    sys.exit(qapp.exec_())
 
 
 if __name__ == '__main__':

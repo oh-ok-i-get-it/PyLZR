@@ -10,7 +10,7 @@ from .core import (
     DM_TOGGLE_FRAMES, SAMPLE_RATE,
 )
 from .core.app_logger import Tone, get_logger
-from .core.protocols import NoteOutput
+from .core.protocols import CueOutput
 
 log = get_logger('engine')
 
@@ -27,7 +27,7 @@ class AudioEngine(QObject):
     """The sound-reactive pipeline, independent of any GUI:
 
         AudioInput (PortAudio thread) → gain → FFTWorker (own thread)
-            → AudioAnalyzer → SoundMode → output
+            → AudioAnalyzer → SoundMode → cues → output
 
     Captured chunks are queued onto this object's (GUI) thread in arrival
     order, so a busy GUI delays processing instead of losing audio.
@@ -51,7 +51,7 @@ class AudioEngine(QObject):
     _chunk_captured = pyqtSignal(np.ndarray, bool)   # from PortAudio's thread
     _process_audio  = pyqtSignal(np.ndarray)
 
-    def __init__(self, output: NoteOutput, parent: QObject | None = None,
+    def __init__(self, output: CueOutput, parent: QObject | None = None,
                  device_name: str | None = None):
         """device_name: preferred audio input (falls back to the system default)."""
         super().__init__(parent)

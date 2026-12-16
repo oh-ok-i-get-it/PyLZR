@@ -24,14 +24,14 @@ D2 and D2.5 were finished (v0.6.0).
 
 ## Next
 
-### D3 prep: three refactors with no behaviour change
-1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`. Sound mode and the keyboard emit a
-   `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
-2. **A non-GUI app object** — `docs/design/app-object.md`. Owns the subsystems and their wiring; `MainWindow`
-   becomes a view. Enables headless use and scene tests without a window. Audit I10 (build `library.rig()` once per
-   fixtures refresh) folds in here.
-3. **A pull-model frame clock** — `docs/design/frame-clock.md`. `DMXOutput` asks a frame source for the base layer
-   on every tick, with one monotonic clock for animation and output.
+### D3 prep: three refactors with no behaviour change (done)
+1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`; PLAN Task 12 (done). Sound mode and the
+   keyboard emit a `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
+2. **A non-GUI app object** — `docs/design/app-object.md`; PLAN Task 13 (done). Owns the subsystems and their wiring;
+   `MainWindow` becomes a view. Enables headless use and scene tests without a window. Audit I10 (build
+   `library.rig()` once per fixtures refresh) folds in here.
+3. **A pull-model frame clock** — `docs/design/frame-clock.md`; PLAN Task 14 (done). `DMXOutput` asks a frame source for the
+   base layer on every tick, with one monotonic clock for animation and output.
 
 ### D3: scenes → v0.7.0 — `docs/design/d3-scenes.md`
 Named looks written in attributes (per fixture or for every fixture), a cue→scene map, playback through the frame
@@ -65,8 +65,8 @@ Train on D6 shows plus D4 features so the live sound-reactive output reacts the 
 Small audit items with no phase of their own (`docs/AUDIT.md` has the details):
 - **I6** (one combo fill/select helper in `widgets.py`; status details as `ElidedLabel`s) and **I9** (pyqtgraph's
   `antialias` option set in `style.apply`): done in component 11, part 1 (PLAN Task 8).
-- **P11** (stop node discovery's 50 ms drain timer when nothing is listening): D3 prep 2, when the app object takes
-  over discovery and the DMX output's "watching" state.
+- **P11** (stop node discovery's 50 ms drain timer when nothing is listening): done in D3 prep 2 (PLAN Task 13).
+  The timer runs only while a search runs or in DMX mode (`NodeDiscovery.set_watching`, set by `App`).
 - **P10** (re-read only changed fixture files on reload): with D5, when a second laser (and more bindings) arrives;
   earlier only if the Settings reload becomes noticeable.
 - **P13** (code used only by tests): done in component 12 (PLAN Task 10). Component 11 used none of the five items,
