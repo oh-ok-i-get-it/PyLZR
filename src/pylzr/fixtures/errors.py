@@ -54,3 +54,7 @@ class PatchError(FixtureError):
 
 class VocabularyError(FixtureError):
     """A problem in the pattern categories and scales."""
+
+
+class SceneError(FixtureError):
+    """A problem in the scenes (scenes.json)."""

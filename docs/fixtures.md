@@ -27,6 +27,7 @@ There are two places, and PyLZR reads both:
 fixtures/
 ├── patch.json                    which lasers are at which addresses
 ├── vocabulary.json               your own pattern categories and scales
+├── scenes.json                   your scenes, and which cue plays which
 ├── bindings/
 │   └── <maker>/<name>.json       a binding: a fixture type
 └── profiles/
@@ -67,7 +68,7 @@ An attribute is a control that means the same on every laser. Each has a kind:
 | bipolar | a number from −1 to 1, 0 is the centre (or "still") |
 | option | one of a list of named choices |
 | pattern | a pattern request, matched in the laser's pattern library (section 6) |
-| event | momentary; used by scenes (a later version) |
+| event | momentary, `true`: used in scenes (`blackout`, section 9) |
 
 **Layers.** A laser with several pattern outputs (the Gruolin has two) has most attributes once per output, called
 layers `a`, `b`, …. Write `size@b` for layer b's size. Plain `size` means `size@a`, so a one-output laser never deals
@@ -382,5 +383,87 @@ and overlapping a laser listed before it. A laser with a problem is skipped when
     {"name": "Laser L", "type": "gruolin/rgb-beam-36ch", "address": 1},
     {"name": "Laser R", "type": "gruolin/rgb-beam-36ch", "address": 37}
   ]
+}
+```
+
+## 9. `scenes.json`
+
+> PyLZR reads this file in this version but doesn't play it yet. From v0.7.0, DMX mode plays the scenes on their cues.
+
+Named looks, written in attributes, and which cue plays which. Sound mode's cues and the keyboard's keys choose the
+scene, as they choose a note in MIDI mode.
+
+**Scenes.** Each scene has:
+
+| Key | Required | What it is |
+|---|---|---|
+| `name` | yes | 1–32 characters; unique, ignoring case |
+| `fade` | no | Seconds from the look before to this one, 0–60. Left out: 0, a cut (fades are played from a later step of v0.7.0) |
+| `states` | no | The look: an attribute state for `*` (every fixture) and/or for fixtures by their patch name |
+
+A fixture's own state wins over `*`, key by key; the rest of `*` still applies to it. Names match ignoring case. `*`
+always means every fixture, so a fixture named `*` can't be given a state of its own. Whatever a scene doesn't set is
+the fixture's default (section 3), so a scene is always a whole look: on the Gruolin, a scene that doesn't say
+`"power": "on"` is dark.
+
+A state's values:
+- a number for continuous and bipolar attributes, text for options;
+- `true` for an event: `"blackout": true` makes that fixture dark (every channel at 0);
+- a pattern request as an object: `{"category": "tunnel", "scales": {"energy": 0.8}}` (the closest tagged pattern in
+  that category; `scales` is optional) or `{"entry": "tunnel 3"}` (that tagged pattern). Content never names a raw
+  pattern value, so it works on any laser.
+
+Core attributes are checked when the file is read (`"size": 2` is an error). An extra (`x_…`) can be checked only
+against a laser's binding, so a key a laser doesn't have, or an extra's value that doesn't fit it, is skipped for
+that laser and listed, never an error.
+
+**Cues.** `cues` maps a cue to a scene's name. A cue is written:
+
+| Cue | Written | Example |
+|---|---|---|
+| Sound mode: LOW and HIGH modes, 0–3 each | `L<low>H<high>` | `L2H0` |
+| The same while dual mode is on | `L<low>H<high>D` | `L2H0D` |
+| A keyboard key, by slot | `K<slot>` | `K46` (SPACE) |
+
+The quiet cue `L0H0` has no dual form. A dual cue with no scene of its own plays its plain cue's scene, so the 16
+plain cues are enough to cover sound mode. A cue with no scene leaves the look as it is.
+
+The keyboard's slots:
+
+| Slots | Keys |
+|---|---|
+| `K0`–`K11` | `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` `-` `=` |
+| `K12`–`K24` | TAB `q` `w` `e` `r` `t` `y` `u` `i` `o` `p` `[` `]` |
+| `K25`–`K35` | `a` `s` `d` `f` `g` `h` `j` `k` `l` `;` `'` |
+| `K36`–`K45` | `z` `x` `c` `v` `b` `n` `m` `,` `.` `/` |
+| `K46`, `K47` | SPACE, ENTER |
+
+**Before you save a file of your own** (or while yours can't be read), PyLZR uses a starter: one scene, "Blackout"
+(`"*": {"blackout": true}`), on the quiet cue `L0H0` and on SPACE (`K46`), as SPACE is SoundSwitch's blackout look in
+MIDI mode. Your file replaces it entirely, so map those cues yourself if you want them.
+
+<!-- example: scenes -->
+```json
+{
+  "version": 1,
+  "scenes": [
+    {
+      "name": "Red tunnel",
+      "fade": 0.5,
+      "states": {
+        "*": {"power": "on", "pattern": {"category": "tunnel", "scales": {"energy": 0.8}}, "color": "red", "size": 0.6},
+        "Laser R": {"color": "blue", "pos_x@b": -0.2}
+      }
+    },
+    {
+      "name": "Calm line",
+      "states": {"*": {"power": "on", "pattern": {"category": "line"}, "color": "green"}}
+    },
+    {
+      "name": "Blackout",
+      "states": {"*": {"blackout": true}}
+    }
+  ],
+  "cues": {"L0H0": "Blackout", "L1H0": "Calm line", "L2H0": "Red tunnel", "K46": "Blackout"}
 }
 ```

@@ -4,7 +4,7 @@ places, plus your patch and vocabulary.
   shipped   inside PyLZR (pylzr/fixtures/data), updated with PyLZR
   yours     your fixtures folder, next to PyLZR.ini:
               profiles/<maker>/<name>.json, bindings/<maker>/<name>.json,
-              patch.json, vocabulary.json
+              patch.json, vocabulary.json, scenes.json
 
 A file's key is its path under profiles/ or bindings/ without ".json", e.g.
 the binding 'gruolin/rgb-beam-36ch'. A file of yours with the same key as a
@@ -35,10 +35,12 @@ from .jsonio import read_file, write_file
 from .ofl import Profile, read_profile
 from .patch import Patch, Rig, read_patch, write_patch
 from .renderer import Renderer
+from .scenes import STARTER, SceneBook, read_scenes, write_scenes
 from .vocabulary import Vocabulary
 
 PATCH_FILE      = 'patch.json'
 VOCABULARY_FILE = 'vocabulary.json'
+SCENES_FILE     = 'scenes.json'
 SHIPPED, YOURS  = 'shipped', 'yours'
 
 
@@ -122,6 +124,7 @@ class FixtureLibrary:
         self.vocabulary = self._load_own(VOCABULARY_FILE, lambda path: Vocabulary.from_json(read_file(path)),
                                          Vocabulary())
         self.patch = self._load_own(PATCH_FILE, read_patch, Patch())
+        self.scenes: SceneBook = self._load_own(SCENES_FILE, read_scenes, STARTER)   # none saved yet: STARTER (Q46)
 
     def _candidates(self, kind: str, read) -> dict[str, list[_Candidate]]:
         """Every file of `kind` by key, yours before shipped, each read (or its error)."""
@@ -169,7 +172,7 @@ class FixtureLibrary:
         return Renderer(binding.resolve(profile))
 
     def _load_own(self, name: str, read, default):
-        """One of your files (patch.json, vocabulary.json); `default` if it's missing or unreadable."""
+        """One of your files (patch.json, vocabulary.json, scenes.json); `default` if it's missing or unreadable."""
         if self.folder is None or not (self.folder / name).is_file():
             return default
         path = self.folder / name
@@ -208,6 +211,10 @@ class FixtureLibrary:
     def save_patch(self, patch: Patch):
         write_patch(self._target(PATCH_FILE), patch)
         self.patch = patch
+
+    def save_scenes(self, book: SceneBook):
+        write_scenes(self._target(SCENES_FILE), book)
+        self.scenes = book
 
     def save_vocabulary(self, vocabulary: Vocabulary):
         write_file(self._target(VOCABULARY_FILE), vocabulary.to_json())

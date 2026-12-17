@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from pylzr.fixtures import CORE, Renderer, Vocabulary, load_binding, load_patch
+from pylzr.fixtures import CORE, Renderer, Vocabulary, load_binding, load_patch, load_scenes
 from shipped import renderer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +43,8 @@ def test_the_version_is_the_same_everywhere():
 def load_example(kind: str, data):
     if kind == 'patch':
         return load_patch(data)
+    if kind == 'scenes':
+        return load_scenes(data)
     if kind == 'vocabulary':
         return Vocabulary.from_json(data)
     resolved = load_binding(data, 'me/example').resolve(renderer().resolved.profile)   # the shipped Gruolin profile
@@ -50,7 +52,7 @@ def load_example(kind: str, data):
     return resolved
 
 
-@pytest.mark.parametrize('kind', ['patch', 'vocabulary', 'binding'])
+@pytest.mark.parametrize('kind', ['patch', 'vocabulary', 'binding', 'scenes'])
 def test_fixture_doc_examples_load(kind):
     assert load_example(kind, json.loads(examples()[kind]))
 
@@ -61,7 +63,7 @@ def test_every_json_block_is_valid_json():
     assert blocks
     for block in blocks:
         json.loads(block)                                     # fragments too: no "…" inside a block
-    assert sorted(kind for kind, _ in EXAMPLE.findall(text)) == ['binding', 'patch', 'vocabulary']  # one each
+    assert sorted(kind for kind, _ in EXAMPLE.findall(text)) == ['binding', 'patch', 'scenes', 'vocabulary']  # one each
 
 
 def test_every_core_attribute_is_documented():

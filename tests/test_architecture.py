@@ -82,6 +82,18 @@ def test_import_resolution_helper(tmp_path):
                                         'pylzr.gui', 'pylzr.dmx', 'PyQt5.QtCore']
 
 
+def test_fixtures_import_only_pure_core_modules():
+    """From pylzr.core, fixtures/ may use only the modules pinned to the
+    standard library below (scenes.py keys on cues)."""
+    pure = {'pylzr.core.cues', 'pylzr.core.clock'}
+    found = {
+        path.name: [name for name in imported_modules(path)
+                    if (name == 'pylzr.core' or name.startswith('pylzr.core.')) and name not in pure]
+        for path in FIXTURES.glob('*.py')
+    }
+    assert {name: bad for name, bad in found.items() if bad} == {}
+
+
 def test_cues_module_is_pure():
     """core/cues.py uses only the standard library, so D3's pure
     fixtures/scenes.py can import it."""

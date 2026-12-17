@@ -142,6 +142,10 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
 ## Migration (each step leaves the app working)
 1. `fixtures/scenes.py` with load/save and `cue_key`; `FixtureLibrary.scenes/save_scenes` (the `patch.json` pattern in
    `library.py`); the architecture test allows only `core.cues`/`core.clock` from outside `fixtures/`. PLAN Task 15.
+   **Built** as in the interfaces above, plus:
+   - `Scene.targets`, `SceneBook.names`, `STAR`, `MAX_FADE`, `SceneError` and `library.SCENES_FILE`;
+   - `SPACE_KEY` (46) in `core/cues.py`, checked against `key_map`;
+   - `docs/fixtures.md` §9.
 2. `show/player.py` with cut-only `go()` and `frame()`; a golden test of a two-fixture scenario → exact frames.
    PLAN Task 16.
 3. `App` installs the source and the cue handler; the keyboard and sound mode now light the laser in DMX mode with a

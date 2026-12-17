@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 MODES = 4          # each band's mode is 0 (quiet) … 3
 KEY_COUNT = 48     # keyboard cue slots: midi/key_map._KEYS
+SPACE_KEY = 46     # the SPACE key's slot (midi/key_map._KEYS): SoundSwitch's blackout look over MIDI
 
 
 def _check_index(value, size: int, what: str):

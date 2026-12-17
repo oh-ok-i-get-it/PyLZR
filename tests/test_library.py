@@ -9,9 +9,10 @@ import pytest
 from shipped import GRUOLIN, resource
 
 from pylzr.fixtures import (
-    BindingError, FixtureLibrary, Patch, PatchEntry, PatternEntry, Problem, Vocabulary, load_binding,
+    BindingError, FixtureLibrary, Patch, PatchEntry, PatternEntry, Problem, Scene, SceneBook, Vocabulary, load_binding,
 )
 from pylzr.fixtures.jsonio import dumps
+from pylzr.fixtures.scenes import STARTER
 from pylzr.fixtures.vocabulary import Scale
 
 PROFILE = 'gruolin/rgb-fullcolor-beam-effect-light'
@@ -177,6 +178,43 @@ def test_saving_the_vocabulary(yours):
     words = Vocabulary().with_category('Spiral').with_scale(Scale('speed', 'slow', 'fast'))
     library.save_vocabulary(words)
     assert library.vocabulary == words and FixtureLibrary(yours).vocabulary == words
+
+
+SCENES = {'version': 1, 'scenes': [{'name': 'Red', 'states': {'*': {'color': 'red'}}}], 'cues': {'L2H0': 'Red'}}
+
+
+def test_scenes_are_read_from_your_folder(yours):
+    put(yours, 'scenes.json', SCENES)
+    library = FixtureLibrary(yours)
+    assert library.scenes.names == ('Red',) and dict(library.scenes.cues) == {'L2H0': 'Red'}
+    assert library.problems == ()
+
+
+def test_without_a_scenes_file_you_get_the_starter_book(yours):
+    assert FixtureLibrary(yours).scenes == STARTER and FixtureLibrary(None).scenes == STARTER
+    assert FixtureLibrary(yours).problems == ()
+
+
+def test_unreadable_scenes_start_from_the_starter_book_and_are_kept_when_saving(yours):
+    broken = dumps({**SCENES, 'cues': {'L4H0': 'Red'}})
+    put(yours, 'scenes.json', broken)
+    library = FixtureLibrary(yours)
+    assert library.scenes == STARTER
+    assert str(library.problems[0]).startswith('scenes.json: cues.L4H0: "L4H0" is not a cue')
+    assert str(library.problems[0]).endswith('(starting without it)')
+    book = SceneBook((Scene('Blue'),))
+    library.save_scenes(book)
+    assert (yours / 'scenes.unreadable.json').read_text(encoding='utf-8') == broken
+    assert FixtureLibrary(yours).scenes == book
+
+
+def test_saving_scenes(yours):
+    library = FixtureLibrary(yours)
+    book = STARTER.with_scene(Scene('Red', {'*': {'color': 'red'}})).with_cue('L2H0', 'Red')
+    library.save_scenes(book)
+    assert library.scenes == book and FixtureLibrary(yours).scenes == book
+    with pytest.raises(RuntimeError, match='no fixtures folder'):
+        FixtureLibrary(None).save_scenes(book)
 
 
 def test_a_patch_with_a_missing_type_is_kept_and_flagged(yours):

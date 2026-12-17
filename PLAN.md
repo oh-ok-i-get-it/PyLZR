@@ -41,7 +41,7 @@ Tags: **[mechanical]** = the change is fully specified here; **[careful]** = jud
 
 ---
 
-## Task 15 — The scene file (D3 step 1) [careful]
+## Task 15 — The scene file (D3 step 1) [careful] — DONE (1732 tests)
 
 - Design: `docs/design/d3-scenes.md`.
 - In-depth plan: `docs/plans/task-15-scene-file.md`.

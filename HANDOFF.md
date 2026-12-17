@@ -3,9 +3,42 @@
 ## Current state
 
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
-Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026).
+Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**D3 is planned, not started (this planning step, not committed yet).**
+**Task 15 (the scene file, `scenes.json`) is built, not committed.** Plan: `docs/plans/task-15-scene-file.md`.
+Suite: 1732 passed (1658 + 74, as planned).
+
+What changed (Task 15), as in the plan's §2:
+- New `fixtures/scenes.py` (pure):
+  - the cue keys (`cue_key`, `parse_cue_key`, `CUE_KEYS`: 79, canonical order);
+  - `Scene` (name, `states` by target, `fade` 0–60 s; core values checked, extras by form; `state_for`);
+  - `SceneBook` (unique names, cues in `CUE_KEYS` order in the scenes' spelling, `for_cue` with the dual fallback
+    ASSUMPTION(Q41), `with_scene`/`without`/`with_cue`);
+  - `load_scenes`/`read_scenes`/`write_scenes`;
+  - `STARTER` (ASSUMPTION(Q46)).
+- `fixtures/errors.py`: `SceneError`.
+- `fixtures/library.py`: `scenes` (missing or unreadable → `STARTER`), `save_scenes`, `SCENES_FILE`.
+- `fixtures/__init__.py`: exports.
+- `core/cues.py`: `SPACE_KEY = 46`; `midi/key_map.py` asserts it is SPACE.
+- `docs/fixtures.md`: the tree, the event kind, a new §9 with the keyboard's slots and an example.
+- Tests:
+  - new `test_scenes.py` (68);
+  - `test_library.py` +4;
+  - `test_docs.py` +1 (the scenes example);
+  - `test_architecture.py` +1 (`fixtures/` uses only `core.cues`/`core.clock` from `pylzr.core`).
+
+Results (Task 15):
+- `pytest -q`: 1732 passed, three runs in a row (15.61 s, 15.54 s, 15.49 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- `git grep -i scene src/pylzr/app.py src/pylzr/gui` finds only an old comment: nothing plays scenes yet.
+- Regression table (plan §7.4, `scratchpad/regress15.py`): all 15 rows caught (exit 1, the named test failing).
+  Every file was restored byte for byte (`git diff --stat` identical before and after).
+- The doc's keyboard-slot table was checked against `key_map._KEYS`.
+- Manual check (plan §7.5, optional) **not run**.
+- No deviation from the plan. One small fix along the way: the plan's `KeyCue(17, 'w')` example names the wrong key
+  (slot 17 is `t`). The test uses `t`; the name isn't compared, so nothing else changes.
+
+**D3 planning step, committed as `2bc4fe8`:**
 - `PLAN.md`, rewritten: Tasks 15–21, D3's six migration steps (the GUI in two tasks). The D3 prep plan is in
   `git show 1542541:PLAN.md`.
 - `docs/plans/task-15-scene-file.md`: the in-depth plan for Task 15 (`scenes.json`, +74 tests → 1732). Tasks 16–21
@@ -389,8 +422,8 @@ Results (Task 3):
 
 ## Next task
 
-Review and commit the D3 planning step, then build Task 15 (`docs/plans/task-15-scene-file.md`). Q45 must be
-decided before Task 17. Still open from D3 prep:
+Review and commit Task 15. Then Task 16 (the scene player, cuts only): its in-depth plan first. Q45 must be decided
+before Task 17. Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
 - Q36–Q39 (Task 14, `docs/design/frame-clock.md`);
