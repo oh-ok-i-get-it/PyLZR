@@ -85,7 +85,7 @@ regression table (plan §7.4).
 
 ---
 
-## Task 16 — The scene player, cuts only, with keep modes (D3 step 2) [careful]
+## Task 16 — The scene player, cuts only, with keep modes (D3 step 2) [careful] — DONE (1797 tests)
 
 - Design: `docs/design/d3-scenes.md`.
 - In-depth plan: `docs/plans/task-16-scene-player.md`.
@@ -94,7 +94,8 @@ regression table (plan §7.4).
 
 **Files:**
 - New: `src/pylzr/show/__init__.py`, `src/pylzr/show/player.py`, `tests/test_player.py`,
-  `tests/test_player_golden.py`, `tests/golden/scenes_cut.json` (a new golden file, on purpose).
+  `tests/test_player_golden.py`, `tests/player_rigs.py` (the rigs and book both use), `tests/golden/scenes_cut.json`
+  (a new golden file, on purpose).
 - Changed:
   - `fixtures/scenes.py` (`Scene.keep`, `KEEP`), `fixtures/__init__.py`, `docs/fixtures.md` §9;
   - tests: `test_scenes.py`, `test_architecture.py` (the `show` package is pure; `fixtures/` can't import it).

@@ -8,8 +8,9 @@
      "cues": {"L2H0": "Red tunnel", "K46": "Red tunnel"}}
 
 A scene's state for '*' applies to every fixture; a fixture's own state
-(by name, ignoring case) wins over it key by key. Whatever a scene doesn't
-set is the fixture's default, as when rendering. A cue is written as its
+(by name, ignoring case) wins over it key by key. What a scene doesn't set
+is the fixture's default, or what the fixture shows if the scene's "keep"
+says so (Scene). A cue is written as its
 key: 'L2H0' for sound mode's LOW 2 / HIGH 0, 'L2H0D' for the same in dual
 mode, 'K17' for keyboard slot 17.
 
@@ -36,6 +37,7 @@ from .vocabulary import MAX_NAME
 VERSION  = 1
 STAR     = '*'          # the state for every fixture
 MAX_FADE = 60.0         # seconds
+KEEP     = ('nothing', 'layers', 'everything')     # what a scene does with what it doesn't set
 
 State = Mapping[AttrKey, Any]
 
@@ -133,14 +135,17 @@ class Scene:
     fixtures by name; a fixture's own entries win over '*'. `fade` is in
     seconds (0: a cut).
 
-    ASSUMPTION(Q42): a scene is a whole look. Whatever it doesn't set is the
-    fixture's default (the renderer's rule); it never leaves a layer as the
-    previous scene had it.
+    What a scene doesn't set (Q42, decided): the fixture's default with
+    `keep` 'nothing' (a whole look); what the fixture shows on layers the
+    scene doesn't touch, and its whole-fixture settings the scene doesn't
+    set, with 'layers'; what it shows for every key with 'everything'. The
+    scene player does the merging (show/player.py).
     """
 
     name:   str
     states: Mapping[str, State] = field(default_factory=lambda: MappingProxyType({}))
     fade:   float = 0.0
+    keep:   str = 'nothing'
 
     def __post_init__(self):
         if not _name_ok(self.name):
@@ -150,6 +155,8 @@ class Scene:
         if isinstance(fade, bool) or not isinstance(fade, (int, float)) or not 0 <= fade <= MAX_FADE:
             raise SceneError(f'must be a number of seconds from 0 to {MAX_FADE:g}, not {fade!r}', 'fade')
         object.__setattr__(self, 'fade', float(fade))
+        if not isinstance(self.keep, str) or self.keep not in KEEP:
+            raise SceneError(f'must be one of {", ".join(KEEP)}, not {self.keep!r}', 'keep')
         if not isinstance(self.states, Mapping):
             raise SceneError(f'must map "*" or fixture names to states, not {self.states!r}', 'states')
         states: dict[str, State] = {}
@@ -290,6 +297,8 @@ def _scene_json(scene: Scene) -> dict:
     data: dict[str, Any] = {'name': scene.name}
     if scene.fade:
         data['fade'] = scene.fade
+    if scene.keep != KEEP[0]:
+        data['keep'] = scene.keep
     data['states'] = {target: {str(key): _value_json(value) for key, value in state.items()}
                       for target, state in scene.states.items()}
     return data
@@ -333,6 +342,7 @@ def load_scenes(data: Any) -> SceneBook:
     for item in reader.each('scenes'):
         name = item.required('name', str)
         fade = item.optional('fade', float, 0.0)
+        keep = item.optional('keep', str, KEEP[0])
         states = {}
         holder = item.child('states', required=False)
         if holder is not None:
@@ -340,7 +350,7 @@ def load_scenes(data: Any) -> SceneBook:
                 states[target] = _state(holder.child(target))
         item.finish()
         try:
-            scenes.append(Scene(name, states, fade))
+            scenes.append(Scene(name, states, fade, keep))
         except SceneError as e:
             raise e.within(item.where) from None
     cues = {}

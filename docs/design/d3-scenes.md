@@ -181,8 +181,13 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - `SPACE_KEY` (46) in `core/cues.py`, checked against `key_map`;
    - `docs/fixtures.md` §9.
 2. `show/player.py` with cut-only `go()` and `frame()`; a golden test of a two-fixture scenario → exact frames.
-   PLAN Task 16. Planned in `docs/plans/task-16-scene-player.md`: `prepare_scene` and `Prepared` too, `Scene.keep`
-   and the keep merge (Q42), and the golden scenario ends on a Gruolin and an EL-400.
+   PLAN Task 16. **Built** as in the interfaces above (plan: `docs/plans/task-16-scene-player.md`), plus:
+   - `Scene.keep` and `KEEP` in `fixtures/scenes.py`, written in `scenes.json` only when it isn't `nothing`;
+   - `show/player.py`: `prepare_scene`, `Prepared`, `Look`, `BLACKOUT`, and `ScenePlayer` with `rig` and `book`
+     properties; the package logs as `pylzr.show`;
+   - `tests/golden/scenes_cut.json`: 18 steps, from two Gruolins to a Gruolin and an EL-400;
+   - architecture tests: `show/` loads nothing heavy and imports only `fixtures/` and the pure core modules (`cues`,
+     `clock`, `app_logger`); `fixtures/` can't import `show/`.
 3. `App` installs the source and the cue handler; the keyboard and sound mode now light the laser in DMX mode with a
    hand-written `scenes.json`. Hardware check here. Q45 decided first. PLAN Task 17.
 4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18.

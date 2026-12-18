@@ -11,7 +11,7 @@ from PyQt5.QtCore import Qt
 
 from pylzr.core.cues import SPACE_KEY, KeyCue, ModeCue
 from pylzr.fixtures import (
-    CUE_KEYS, AttrKey, PatternRequest, Scene, SceneBook, SceneError, cue_key, load_scenes, parse_cue_key,
+    CUE_KEYS, KEEP, AttrKey, PatternRequest, Scene, SceneBook, SceneError, cue_key, load_scenes, parse_cue_key,
     read_scenes, write_scenes,
 )
 from pylzr.fixtures.jsonio import dumps
@@ -97,6 +97,19 @@ def test_bad_scenes(name, states, fade, where, message):
     with pytest.raises(SceneError, match=message) as info:
         Scene(name, states, fade)
     assert info.value.where == where
+
+
+@pytest.mark.parametrize('keep', KEEP)
+def test_keep_modes(keep):
+    assert Scene('S', keep=keep).keep == keep
+    assert Scene('S').keep == 'nothing'
+
+
+@pytest.mark.parametrize('keep', ['some', True])
+def test_bad_keep(keep):
+    with pytest.raises(SceneError, match='must be one of nothing, layers, everything') as info:
+        Scene('S', keep=keep)
+    assert info.value.where == 'keep'
 
 
 def test_state_for_merges_star_with_the_fixture():
@@ -235,6 +248,18 @@ def test_load_and_round_trip(tmp_path):
     assert read_scenes(path) == b
 
 
+def test_keep_in_the_file(tmp_path):
+    accent = Scene('Accent', {'*': {'color@b': 'blue'}}, fade=0.5, keep='layers')
+    whole = Scene('Whole', {'*': {'color': 'red'}})
+    b = SceneBook((accent, whole))
+    data = b.to_json()
+    assert list(data['scenes'][0]) == ['name', 'fade', 'keep', 'states'] and data['scenes'][0]['keep'] == 'layers'
+    assert 'keep' not in data['scenes'][1]
+    path = tmp_path / 'scenes.json'
+    write_scenes(path, b)
+    assert read_scenes(path) == b
+
+
 def test_an_empty_book_and_optional_keys():
     assert load_scenes({'version': 1, 'scenes': []}) == SceneBook()
     assert SceneBook().to_json() == {'version': 1, 'scenes': [], 'cues': {}}
@@ -246,6 +271,7 @@ def test_an_empty_book_and_optional_keys():
     (lambda d: d.update(version=2), '', 'newer PyLZR'),
     (lambda d: d.update(scene=[]), '', r'unknown key "scene" \(did you mean "scenes"\?\)'),
     (lambda d: d['scenes'][0].update(fades=1), 'scenes[0]', r'unknown key "fades" \(did you mean "fade"\?\)'),
+    (lambda d: d['scenes'][0].update(keeps='layers'), 'scenes[0]', r'unknown key "keeps" \(did you mean "keep"\?\)'),
     (lambda d: d['scenes'][1].update(name='RED'), 'scenes[1].name', 'already used'),
     (lambda d: d['scenes'][0]['states']['Laser L'].update(size=2), 'scenes[0].states.Laser L.size', 'from 0 to 1'),
     (lambda d: d['cues'].update(L4H0='Red'), 'cues.L4H0', 'is not a cue'),

@@ -27,7 +27,9 @@ from .ofl import Capability, Channel, Entity, Mode, Profile, load_profile, parse
 from .patch import Patch, PatchEntry, PatchProblem, Rig, load_patch, read_patch, write_patch
 from .patterns import PatternEntry, PatternLibrary, PatternMapping
 from .renderer import PatternChannel, RawPatterns, Render, Renderer, Segment, compile_fixture
-from .scenes import CUE_KEYS, Scene, SceneBook, cue_key, load_scenes, parse_cue_key, read_scenes, write_scenes
+from .scenes import (
+    CUE_KEYS, KEEP, Scene, SceneBook, cue_key, load_scenes, parse_cue_key, read_scenes, write_scenes,
+)
 from .specs import (
     SPEC_TYPES, BipolarSpec, DirectionSpec, LinearSpec, MappingSpec, OptionsSpec, SelectedSpec, read_spec,
 )
@@ -42,7 +44,8 @@ __all__ = [
     'Patch', 'PatchEntry', 'PatchProblem', 'Rig', 'load_patch', 'read_patch', 'write_patch',
     'PatternEntry', 'PatternLibrary', 'PatternMapping',
     'PatternChannel', 'RawPatterns', 'Render', 'Renderer', 'Segment', 'compile_fixture',
-    'CUE_KEYS', 'Scene', 'SceneBook', 'cue_key', 'load_scenes', 'parse_cue_key', 'read_scenes', 'write_scenes',
+    'CUE_KEYS', 'KEEP', 'Scene', 'SceneBook', 'cue_key', 'load_scenes', 'parse_cue_key', 'read_scenes',
+    'write_scenes',
     'SPEC_TYPES', 'BipolarSpec', 'DirectionSpec', 'LinearSpec', 'MappingSpec', 'OptionsSpec', 'SelectedSpec',
     'read_spec',
     'Capability', 'Channel', 'Entity', 'Mode', 'Profile', 'load_profile', 'parse_entity', 'read_profile',

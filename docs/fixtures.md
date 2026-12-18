@@ -399,12 +399,30 @@ scene, as they choose a note in MIDI mode.
 |---|---|---|
 | `name` | yes | 1–32 characters; unique, ignoring case |
 | `fade` | no | Seconds from the look before to this one, 0–60. Left out: 0, a cut (fades are played from a later step of v0.7.0) |
+| `keep` | no | What happens to what the scene doesn't set: `nothing`, `layers` or `everything` (below). Left out: `nothing` |
 | `states` | no | The look: an attribute state for `*` (every fixture) and/or for fixtures by their patch name |
 
 A fixture's own state wins over `*`, key by key; the rest of `*` still applies to it. Names match ignoring case. `*`
-always means every fixture, so a fixture named `*` can't be given a state of its own. Whatever a scene doesn't set is
-the fixture's default (section 3), so a scene is always a whole look: on the Gruolin, a scene that doesn't say
-`"power": "on"` is dark.
+always means every fixture, so a fixture named `*` can't be given a state of its own.
+
+**What a scene doesn't set.** A scene goes over the look being shown, and its `keep` says what stays of it:
+
+| `keep` | What the scene doesn't set | For |
+|---|---|---|
+| `nothing` (left out) | the fixture's default (section 3): the scene is a whole look | sound mode's cues: the same look whatever came before |
+| `layers` | a layer the scene doesn't touch keeps what it shows, and so does a whole-fixture setting it doesn't set (`power`); a layer it touches is a whole look on that layer | "change layer b, leave layer a alone" |
+| `everything` | every attribute keeps what it shows | changes on top of the look: "all white", "strobe on" |
+
+- A scene **touches** a layer when it sets an attribute on it that the laser has: `color@b` touches layer b. `power` and
+  other whole-fixture settings belong to no layer, so a `layers` scene that sets only `power` turns the laser on or
+  off and leaves its look as it is.
+- With `nothing`, a scene that doesn't say `"power": "on"` is dark on the Gruolin (power's default is off).
+- `"blackout": true` is dark whatever `keep` says. After a blackout there's nothing to keep: a `keep` scene then goes
+  over the fixtures' defaults.
+- `everything` can't put an attribute back to its default: use a whole look, or `layers` and set that layer's
+  attributes.
+- Tip: use whole looks for sound mode's cues (it jumps between them, and when the music stops it should land
+  somewhere known) and `keep` scenes for keys you play on top.
 
 A state's values:
 - a number for continuous and bipolar attributes, text for options;
@@ -460,10 +478,15 @@ MIDI mode. Your file replaces it entirely, so map those cues yourself if you wan
       "states": {"*": {"power": "on", "pattern": {"category": "line"}, "color": "green"}}
     },
     {
+      "name": "Blue accent",
+      "keep": "layers",
+      "states": {"*": {"pattern@b": {"category": "line"}, "color@b": "blue"}}
+    },
+    {
       "name": "Blackout",
       "states": {"*": {"blackout": true}}
     }
   ],
-  "cues": {"L0H0": "Blackout", "L1H0": "Calm line", "L2H0": "Red tunnel", "K46": "Blackout"}
+  "cues": {"L0H0": "Blackout", "L1H0": "Calm line", "L2H0": "Red tunnel", "K20": "Blue accent", "K46": "Blackout"}
 }
 ```

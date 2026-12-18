@@ -5,8 +5,8 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 16 (the scene player, cuts only, with keep modes) is planned, not built.** Plan:
-`docs/plans/task-16-scene-player.md`. Expected suite: 1797 (1732 + 65).
+**Task 16 (the scene player, cuts only, with keep modes) is built, not committed.** Plan (committed as `4460d72`):
+`docs/plans/task-16-scene-player.md`. Suite: **1797 passed** (1732 + 65, as planned).
 - **Q42 decided (17 Dec 2026): keep modes, per scene.** `Scene.keep` is `nothing` (default: a whole look), `layers`
   (untouched layers and unset whole-fixture settings keep what they show) or `everything` (every unset key keeps).
   A small follow-up to Task 15's `scenes.py`, file format (written only when not `nothing`) and `docs/fixtures.md` §9.
@@ -25,6 +25,33 @@ Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D
   cache file gives 1732 passed. From Task 16 on, the regression scripts run with `PYTHONDONTWRITEBYTECODE=1` and clear
   the touched package's `__pycache__` after each restore. **Another working copy that ran `regress15.py` may have the
   same stale file.**
+
+Results (Task 16):
+- `pytest -q`: 1797 passed, three runs in a row (15.53 s, 15.54 s, 16.20 s), with `PYTHONDONTWRITEBYTECODE=1`.
+  `ruff check .`: clean. `tests/golden/`: only `scenes_cut.json` new; the old files unchanged.
+- The new golden file was checked by hand (plan §7.3):
+  - steps 1, 11 and 13 are all 0, and so are step 16's channels 1–72;
+  - in step 3 the two lasers differ only in channel 8 (colour a: red 8, blue 24) and channel 23 (`pos_x@b`: 128,
+    115);
+  - power is 255, the pattern 64/15, and size 0.6 gives 102, as `gruolin_renders.json`'s inverted size channel
+    (half 128) and the binding's colours give;
+  - step 5 keeps channels 1–19 of step 3, and layer b is pattern 0/6 in blue, with Laser R's position back at 128;
+  - step 6 differs from step 5 only in channels 8 and 25 (white, 4);
+  - step 14's power is 0;
+  - step 16's EL-400 run has 9 values, and step 18 has nothing on 1–72.
+- Nothing in `src/` outside `show/` imports the player.
+- Speed (1000 runs each, measured, not a test): the frame after a `go()` on two Gruolins took 0.065 ms; preparing
+  All white over Red tunnel took 0.016 ms.
+- Regression table (plan §7.6, `scratchpad/regress16.py`): all 28 rows caught, each failing its named tests. Every
+  file was restored byte for byte and its `__pycache__` cleared. One row first showed as missed: the script's
+  regex cut the test id `[dual falls back]` at its first space. Rerun with a fixed match, it was caught.
+- Manual check: none (nothing plays the player until Task 17).
+- Deviations from the plan:
+  - the shared rigs and `BOOK` live in a new `tests/player_rigs.py`, used by both `test_player.py` and
+    `test_player_golden.py` (the plan put them in `test_player.py`);
+  - the architecture tests share a `heavy_modules_loaded(package)` helper, which the fixtures test now uses too;
+  - two tests check a little more than their rows: #7 also checks the order of `unsupported` (rig order, then
+    unknown targets), and #47 checks the power channels in the frame (Laser R kept power on; Laser N has none).
 
 **Task 15 (the scene file, `scenes.json`) is committed as `a39d696`.** Plan: `docs/plans/task-15-scene-file.md`.
 Suite: 1732 passed (1658 + 74, as planned).
@@ -444,7 +471,9 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 16 plan (`docs/plans/task-16-scene-player.md`), then build it. Q45 must be decided before Task 17.
+Review and commit Task 16. Then decide Q45 (what an audio stall does in DMX mode), and plan Task 17 (playback in
+the app). Task 17's plan must cover what plan §9 notes for it: after `DMXOutput.panic()` no frames are pulled, so
+leaving DMX mode calls `blackout()`, and the panic → MIDI → DMX path must come back dark.
 Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
