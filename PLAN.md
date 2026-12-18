@@ -25,13 +25,13 @@ app working:
 | 20 | 5b | The cue grid and the blackout button | yes |
 | 21 | 6 | README, `docs/fixtures.md`, v0.7.0 | docs |
 
-Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6), and Q46 is new (how
-"dark" is written). Each is built as the most reversible option and marked `# ASSUMPTION(Q<n>)`, except **Q45 (what
+Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6), Q46 is new (how
+"dark" is written), and so is Q47 (what a `keep` scene keeps after a blackout). Q42 is decided: `keep` per scene. Each is built as the most reversible option and marked `# ASSUMPTION(Q<n>)`, except **Q45 (what
 an audio stall does in DMX mode), which you decide before Task 17**. The table is in the design note.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15. Later tasks give theirs in their
-  plans.
+- `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16. Later tasks
+  give theirs in their plans.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -47,7 +47,7 @@ Tags: **[mechanical]** = the change is fully specified here; **[careful]** = jud
 - In-depth plan: `docs/plans/task-15-scene-file.md`.
 - Questions, built as assumptions:
   - Q41: all 79 cues can have scenes, and a dual cue falls back to its plain one;
-  - Q42: a scene is a whole look;
+  - Q42: a scene is a whole look (decided 17 Dec 2026: both, per scene; `keep` comes in Task 16);
   - Q44: no raw patterns;
   - Q46: `"blackout": true`, and the starter book.
 
@@ -85,41 +85,63 @@ regression table (plan §7.4).
 
 ---
 
-## Task 16 — The scene player, cuts only (D3 step 2) [careful]
+## Task 16 — The scene player, cuts only, with keep modes (D3 step 2) [careful]
 
-In-depth plan written when the task starts (`docs/plans/task-16-scene-player.md`).
+- Design: `docs/design/d3-scenes.md`.
+- In-depth plan: `docs/plans/task-16-scene-player.md`.
+- Q42 is decided (17 Dec 2026): both behaviours, chosen per scene (`keep`). Q47 is new, built as an assumption.
+  Builds on Q41 (the dual fallback) and Q46 (`blackout: true` is dark).
 
 **Files:**
 - New: `src/pylzr/show/__init__.py`, `src/pylzr/show/player.py`, `tests/test_player.py`,
-  `tests/golden/scenes_cut.json` (new golden file, on purpose), `tests/test_player_golden.py`.
-- Changed: `tests/test_architecture.py` (the `show` package is pure).
+  `tests/test_player_golden.py`, `tests/golden/scenes_cut.json` (a new golden file, on purpose).
+- Changed:
+  - `fixtures/scenes.py` (`Scene.keep`, `KEEP`), `fixtures/__init__.py`, `docs/fixtures.md` §9;
+  - tests: `test_scenes.py`, `test_architecture.py` (the `show` package is pure; `fixtures/` can't import it).
 
-**Change:** `ScenePlayer(rig, book)`, Qt-free, single-threaded, used on the GUI thread:
-- `go(scene)` records the scene. The change starts at the next `frame(t)`: `on_cue` has no `FrameTime`, so `go()`
-  takes none (a fix to the design).
-- `on_cue(cue)`: `book.for_cue` → `go()`. A cue with no scene holds the look and is logged at DEBUG once per key.
-- `blackout()`: dark now, the scene forgotten.
-- `frame(t)` (the `FrameSource`):
-  - Only after a change (a scene, a blackout, a new rig or book) does it return every usable fixture's channels;
-    otherwise `None`. A fixture's channels are its scene state rendered, or all 0 when the state has
-    `blackout: true`.
-  - Channels it wrote before that no longer belong to a usable fixture (removed from the patch, or with a problem)
-    are set to 0 once, so nothing stays lit outside the patch.
-- **Preparing a scene** (on `go`, `set_rig`, `set_book`), per usable fixture:
-  - `state_for(name)`;
-  - keys the fixture's renderer doesn't support are dropped;
-  - extras whose value doesn't fit the fixture's attribute (`renderer.attributes.validate`) are dropped;
-  - both are reported in `unsupported()` (per fixture, for the UI) and logged once per scene and fixture. The
-    render then can't fail on content, so a scene never triggers the source-failure emergency stop.
-- `set_rig` / `set_book` re-prepare the current scene. If the new book no longer has it, the look holds until the
-  next cue.
+**Change:**
+- **Keep modes.** `Scene.keep` says what happens to what a scene doesn't set. It is written `"keep"` in
+  `scenes.json`, and only when it isn't `nothing`, so Task 15's files are unchanged:
+  - `nothing` (default): the fixture's default, a whole look;
+  - `layers`: a layer the scene doesn't touch keeps what it shows, and so do whole-fixture settings it doesn't set
+    (power); a layer it touches is a whole look on that layer;
+  - `everything`: every key it doesn't set keeps its value.
+- `prepare_scene(rig, scene, shown) → Prepared`, pure, per usable fixture:
+  - `state_for(name)`; `blackout: true` makes the fixture dark (all 0) whatever `keep` says;
+  - merged with the look shown, as `keep` says;
+  - keys the fixture doesn't support, options it doesn't offer, and extras whose value doesn't fit
+    (`renderer.attributes.validate`) are dropped. The scene's own are listed in `unsupported`; kept keys that a new
+    fixture type can't use are dropped silently;
+  - a target naming no fixture in the patch is listed under its name;
+  - so a prepared state renders without failing on content. The Scenes tab (Task 19) can use it for any scene.
+- `ScenePlayer(rig, book)`, Qt-free, single-threaded, used on the GUI thread:
+  - **starts dark:** its first frame sets every usable fixture to 0;
+  - keeps the look shown, in attributes (`shown`), and the look each scene went over, so an edited book or a new rig
+    prepares it again over the same look;
+  - `go(scene)` prepares the scene over the look shown; it shows at the next `frame(t)`. Every `go()` is a change;
+  - `on_cue(cue)`: `book.for_cue` → `go()`, logged `Scene: Red tunnel (L2H0)`. A cue with no scene holds the look
+    and is logged at DEBUG once per key;
+  - `blackout()`: dark at the next frame, the scene forgotten. A `keep` scene after it keeps nothing
+    (ASSUMPTION(Q47));
+  - `frame(t)`, the `FrameSource`: renders only after a change, else `None`. Rendering happens only here, so a
+    renderer bug is a source failure (the look holds), never an exception out of `DMXOutput.send`. Channels sent
+    before that no longer belong to a usable fixture go to 0 once;
+  - `set_rig` prepares the current scene again. `set_book` plays the book's version of the current scene, or, if
+    it's gone, holds the look until the next cue;
+  - `unsupported()` for the scene playing. Skipped keys are logged once.
 
 **Acceptance:**
-- Golden frames for two Gruolins over a cue sequence (cut, hold, a key cue, blackout, a new rig): exact
-  `{channel: value}`.
-- `*` + override merge, unsupported reporting, an unknown cue holds, `None` while unchanged.
-- A removed fixture's channels go to 0 once.
-- `show/` imports no Qt and no other app layer.
+- Golden frames for a cue sequence (cut, hold, a `layers` and an `everything` scene over it, an unmapped cue, the dual
+  fallback, a key cue, unsupported content, blackout, a `keep` scene after it, a new rig with an EL-400, an edited
+  book): exact `{channel: value}`.
+- `*` + override merge, unsupported and bad extras listed, an unknown cue holds, `None` while unchanged.
+- Each keep mode, including power under `layers`, a bad extra touching its layer, and keeping over dark.
+- A removed, moved or broken fixture's channels go to 0 once.
+- Through `DMXOutput`: a cue changes the sent frame, and bad content never trips the source-failure stop.
+- `show/` imports no Qt and no other layer. A book without `keep` reads and writes as before.
+
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1797); `ruff check .`; the old golden files unchanged and
+the new one checked by hand (plan §7.3); the regression table (plan §7.6), run with `PYTHONDONTWRITEBYTECODE=1`.
 
 ---
 
@@ -173,6 +195,8 @@ Q40 (fades in D3) is built as yes: this task. Dropping it to D4 leaves Tasks 15�
 - A fixture going to or coming from `blackout: true` cuts.
 - What a key set on only one side does is a question for the task's plan. The renderer has no default in attribute
   space, so the likely answer is that it switches at the start.
+- Keys a `keep` scene keeps are equal on both sides, so they don't move. A `keep` scene arriving mid-fade merges over
+  the running fade's target look (the player's `shown`), and fades from the look on the laser.
 
 **Acceptance:**
 - Golden frames at t = 0, mid and end, for a fade and for a cue arriving mid-fade.
@@ -192,7 +216,10 @@ override layer for trying a scene.
   - it takes the Attributes tab's state for the chosen fixture (`AttributeTester.state()`), as the `*` state or as
     that fixture's own;
   - a layer showing a raw pattern is refused with "tag it in the Patterns tab first" (Q44).
-- Name with a suggestion, a fade, Save (adds or replaces in place), Rename, Delete (asks first).
+- Name with a suggestion, a fade, a Keep choice (whole look / keep untouched layers / keep everything unset), Save
+  (adds or replaces in place), Rename, Delete (asks first).
+- For `layers` and `everything`, capture takes only what you pick (layers, or keys), not the whole Attributes state.
+  The task's plan decides how.
 - **Try:** shows the scene on the laser through the override layer, like the other tabs. The override takes one
   channel range today (`set_test_values(start, values)`), and a scene covers every fixture, so the task's plan
   decides how: a dict form of the override, or one fixture at a time.
@@ -205,7 +232,8 @@ override layer for trying a scene.
 
 **Change:**
 - In the Scenes tab, a cue grid: the 4×4 mode cells (LOW × HIGH) with a dual toggle, and the 48 keys. Each cell picks
-  a scene or none. A dual cell with none shows its plain cell's scene greyed (Q41).
+  a scene or none. A dual cell with none shows its plain cell's scene greyed (Q41). Cells playing a `keep` scene are
+  marked, so changes on top stand out from whole looks.
 - The quiet cell is marked "also plays on an audio stall" (Q45).
 - The playing cue and scene are highlighted live (a `scene_changed` signal from `App`).
 - A **Blackout** button (`App.scene_blackout()` → `player.blackout()`), active in DMX mode.

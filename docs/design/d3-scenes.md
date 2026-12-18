@@ -17,12 +17,29 @@ The changes:
   on the quiet cue and SPACE (Q46, new).
 - **The open questions continue the global numbering** (Q40–Q45, then Q46).
 
+Updated 17 Dec 2026 while planning Task 16 (`docs/plans/task-16-scene-player.md`):
+- **Preparing and rendering are apart.** A scene is prepared (made ready for the rig, content dropped and listed) on
+  `go`, `set_rig` and `set_book`, and rendered only in `frame(t)`. `DMXOutput.send` doesn't catch a cue handler's
+  exception, so rendering in `on_cue` would make a renderer bug an exception-hook stop rather than a source failure.
+- **`prepare_scene(rig, scene)` is a pure, public function,** so the Scenes tab can show what won't play for any
+  scene. It also drops options a fixture doesn't offer (the renderer's rule), so `unsupported()` is complete at once
+  and a prepared state always renders cleanly.
+- **A new player starts dark:** its first frame sets every usable fixture to 0.
+- **`unsupported()` also lists a target naming no fixture** in the patch, under the target's name.
+- **Every `go()` is a change.** A book without the playing scene holds the look until the next cue.
+- **Q42 is decided: keep modes, per scene.** `Scene.keep` is `nothing` (default: what a scene doesn't set is the
+  fixture's default), `layers` (layers it doesn't touch, and whole-fixture settings it doesn't set, keep what they
+  show) or `everything` (every key it doesn't set keeps). So the player keeps the look shown, in attributes, and the
+  look each scene went over. Q47 (new): a `keep` scene after a blackout keeps nothing.
+
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
 and the keyboard drive the laser directly in DMX mode.
 - **Several fixtures:** a scene state for `*` applies to every usable fixture, and a named fixture's state overrides
   it key by key.
 - **The `blackout` event.**
+- **Keep modes (Q42):** a scene is a whole look, or a change on top of the look shown (untouched layers, or every
+  unset key).
 - **Simple timed fades between scenes:** continuous and bipolar attributes interpolate; options, patterns, power and
   events switch at the start.
 
@@ -45,6 +62,7 @@ class Scene:
     name:   str                                  # 1–MAX_NAME chars, unique ignoring case
     states: Mapping[str, Mapping[AttrKey, Any]]  # target ('*' or fixture name) → {AttrKey('size'): 0.5, …}
     fade:   float = 0.0                          # seconds, 0–MAX_FADE (60); 0 = cut
+    keep:   str = 'nothing'                      # KEEP: 'nothing' | 'layers' | 'everything' (Q42); written only if not 'nothing'
     def state_for(self, fixture: str) -> dict[AttrKey, Any]     # '*' with the fixture's own entries over it
 
 @dataclass(frozen=True)
@@ -64,6 +82,15 @@ class FixtureLibrary:
     def save_scenes(self, book: SceneBook) -> None
 
 # src/pylzr/show/player.py  (Qt-free; drives the frame source)
+Look = Mapping[str, State | None]                # fixture → the state it shows; None: dark (nothing to keep)
+@dataclass(frozen=True)
+class Prepared:                                  # a scene made ready for one rig
+    states:      Look                            # usable fixture → state to render; None: dark
+    unsupported: Mapping[str, tuple[AttrKey, ...]]   # fixture (or a target naming none) → the scene's keys skipped
+    notes:       tuple[tuple[int, str], ...]     # (logging level, message)
+def prepare_scene(rig: Rig, scene: Scene | None, shown: Look | None = None) -> Prepared
+                                                 # pure; merged over `shown` as scene.keep says; None: every fixture dark
+
 class ScenePlayer:
     def __init__(self, rig: Rig, book: SceneBook)
     def set_rig(self, rig: Rig) -> None;  def set_book(self, book: SceneBook) -> None
@@ -73,6 +100,8 @@ class ScenePlayer:
     def frame(self, t: FrameTime) -> Mapping[int, int] | None   # the FrameSource: None while static and unchanged
     @property
     def current(self) -> Scene | None; def unsupported(self) -> Mapping[str, tuple[AttrKey, ...]]   # per fixture, for the UI
+    @property
+    def shown(self) -> Look                      # the look being shown, in attributes
 ```
 
 The file's JSON form (written by `to_json`, read by `load_scenes`):
@@ -80,18 +109,21 @@ The file's JSON form (written by `to_json`, read by `load_scenes`):
 {"version": 1,
  "scenes": [{"name": "Red tunnel", "fade": 0.5,
              "states": {"*": {"power": "on", "pattern": {"category": "tunnel", "scales": {"energy": 0.8}}},
-                        "Laser R": {"color": "blue"}}}],
- "cues": {"L2H0": "Red tunnel"}}
+                        "Laser R": {"color": "blue"}}},
+            {"name": "Blue accent", "keep": "layers",
+             "states": {"*": {"pattern@b": {"category": "line"}, "color@b": "blue"}}}],
+ "cues": {"L2H0": "Red tunnel", "K20": "Blue accent"}}
 ```
 A pattern request is `{"category": …, "scales": {…}}` or `{"entry": …}`.
 
 What the file checks and what the player checks:
 - **The file:** core values by kind (`size` 2 is refused); `x_` extras only by form (an option name, a number, `true`
   or a pattern request).
-- **The player** (`ScenePlayer`, when it prepares a scene for a rig), per fixture:
+- **The player** (`prepare_scene`, when the player prepares a scene for a rig), per fixture:
   - drops keys the fixture doesn't support;
+  - drops options it doesn't offer (except `off`/`none`), as the renderer would;
   - drops extras whose value doesn't fit that fixture's attribute;
-  - lists both in `unsupported()`.
+  - lists all three in `unsupported()`, and a target naming no fixture in the patch under its own name.
 
   So `frame()` never fails on content.
 
@@ -116,6 +148,8 @@ blackout sends.
 `on_cue` and `frame` run on the GUI thread today (the cue from `_on_spectrum`, the frame from `_tick`).
 - `go()` records the scene. The next `frame(t)` starts the change at `t`, storing `(from_state, to_state, t0, fade)`
   per fixture. `from_state` is the attribute state being shown, so a cue mid-fade starts from where the fade is.
+- `to_state` is the scene merged as its `keep` says, over the look the player shows (`shown`: the target of a running
+  fade, not its mid-fade values). Kept keys are equal on both sides, so they don't move.
 - `frame(t)` renders each fixture once per tick while a fade runs (0.085 ms each, measured), then returns `None`
   until the next change.
 - Interpolation is in attribute space (0..1 / −1..1), then rendered, so binding limits and safety hold at every
@@ -147,7 +181,8 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - `SPACE_KEY` (46) in `core/cues.py`, checked against `key_map`;
    - `docs/fixtures.md` §9.
 2. `show/player.py` with cut-only `go()` and `frame()`; a golden test of a two-fixture scenario → exact frames.
-   PLAN Task 16.
+   PLAN Task 16. Planned in `docs/plans/task-16-scene-player.md`: `prepare_scene` and `Prepared` too, `Scene.keep`
+   and the keep merge (Q42), and the golden scenario ends on a Gruolin and an EL-400.
 3. `App` installs the source and the cue handler; the keyboard and sound mode now light the laser in DMX mode with a
    hand-written `scenes.json`. Hardware check here. Q45 decided first. PLAN Task 17.
 4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18.
@@ -176,8 +211,9 @@ source failures.
 |---|---|---|---|---|
 | Q40 (was Q1) | Fades in D3, or cut-only first and fades with D4? (Fades are where the frame clock earns its keep.) | In D3, as their own task after cut playback works | fades with D4 (drop Task 18) | Task 18 |
 | Q41 (was Q2) | Cue grid scope: only the 16 mode cells + dual, or also the 48 keyboard keys? (Cue Q29.) | All 79 cues can have scenes. A dual cue with no scene of its own plays its plain cue's, so 16 cells cover sound mode | only mode cues; or dual always separate | Tasks 15, 20 |
-| Q42 (was Q3) | Per-layer scenes: is a scene always both layers, or can it leave a layer untouched (today "unset" means the fixture's default, and for `pattern` it means dark)? | Always a whole look: unset is the fixture's default | a "keep" marker per layer, merged with the previous scene | Tasks 15, 16 |
+| Q42 (was Q3) | Per-layer scenes: is a scene always both layers, or can it leave a layer untouched (today "unset" means the fixture's default, and for `pattern` it means dark)? | **Decided 17 Dec 2026: both, per scene.** `keep`: `nothing` (default; unset is the fixture's default), `layers` (layers the scene doesn't touch and whole-fixture settings it doesn't set keep what they show), `everything` (every unset key keeps). Merged over the look shown when the scene starts | — | Tasks 16, 18, 19, 20 |
 | Q43 (was Q4) | Where scenes are edited: a tab in the tester window (reuses the Attributes grid) or a new window? And the cue grid: Settings → DMX or the tester? | Both in a Scenes tab in the tester window | a new window; the grid in Settings → DMX | Tasks 19, 20 |
 | Q44 (was Q5) | Should a scene remember raw (untagged) patterns, or only tagged requests? Raw ties a scene to one laser. | Only requests (content speaks only attributes); capture asks you to tag a raw pattern first | raw values per scene | Tasks 15, 19 |
 | Q45 (was Q6) | What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet scene (the LOW 0 / HIGH 0 cue's scene, which D2.5 Task 6's quiet cue reaches through the cue→scene map unchanged), or black out? An unattended show with a dead microphone is the case it is for (`safety-phase.md` Q15). | **To decide before Task 17.** Proposed: the quiet scene, with no new code; with no quiet scene the look holds. With Q46's starter book that is a blackout | hold always; black out always (a stall-specific rule) | Task 17 |
 | Q46 (new) | How is "dark" written in content, and what does a book you haven't saved hold? | `"blackout": true` in a state (the core event attribute), rendered as the fixture's channels at 0. The starter book is a "Blackout" scene on the quiet cue and SPACE, as SPACE is SoundSwitch's blackout look over MIDI | a reserved cue target instead of a scene; an empty starter book | Tasks 15, 16, 17 |
+| Q47 (new) | After a blackout, does a `keep` scene keep the look from before it? | No: dark is the look shown, so a `keep` scene after a blackout goes over the fixtures' defaults (on the Gruolin: power off unless it sets power) | blackout as a mute: `keep` scenes build on the look before the blackout | Task 16 |

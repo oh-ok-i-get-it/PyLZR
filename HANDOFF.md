@@ -5,7 +5,28 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 15 (the scene file, `scenes.json`) is built, not committed.** Plan: `docs/plans/task-15-scene-file.md`.
+**Task 16 (the scene player, cuts only, with keep modes) is planned, not built.** Plan:
+`docs/plans/task-16-scene-player.md`. Expected suite: 1797 (1732 + 65).
+- **Q42 decided (17 Dec 2026): keep modes, per scene.** `Scene.keep` is `nothing` (default: a whole look), `layers`
+  (untouched layers and unset whole-fixture settings keep what they show) or `everything` (every unset key keeps).
+  A small follow-up to Task 15's `scenes.py`, file format (written only when not `nothing`) and `docs/fixtures.md` §9.
+- A new pure package `show/`:
+  - `prepare_scene(rig, scene, shown) → Prepared`: the scene merged over the look shown, as `keep` says; content a
+    fixture can't use (keys, options, extras with a bad value) is dropped, and the scene's own is listed;
+  - `ScenePlayer`: starts dark; keeps the look shown and the look each scene went over; `go`/`on_cue`/`blackout`
+    prepare; `frame(t)` renders only after a change; stale channels go to 0 once.
+- A new golden file, `tests/golden/scenes_cut.json`.
+- New question Q47, built as an assumption: a `keep` scene after a blackout keeps nothing. The design note gained the
+  planning fixes (its "Updated 17 Dec 2026" list), and PLAN Tasks 18–20 note what keep modes mean for them.
+- Found while checking the baseline: `pytest -q` at `a39d696` gave 2 failures in `test_library.py` (`save_scenes`).
+  The cause was a stale `fixtures/__pycache__/library.cpython-312.pyc` left by Task 15's regression script. Its
+  break (`self.folder / SCENES_FILE`) is the same length as the real line (`self._target(SCENES_FILE)`), and the
+  restore landed in the same second, so Python kept the cached bytecode. The committed code is right. Deleting that
+  cache file gives 1732 passed. From Task 16 on, the regression scripts run with `PYTHONDONTWRITEBYTECODE=1` and clear
+  the touched package's `__pycache__` after each restore. **Another working copy that ran `regress15.py` may have the
+  same stale file.**
+
+**Task 15 (the scene file, `scenes.json`) is committed as `a39d696`.** Plan: `docs/plans/task-15-scene-file.md`.
 Suite: 1732 passed (1658 + 74, as planned).
 
 What changed (Task 15), as in the plan's §2:
@@ -60,8 +81,9 @@ Results (Task 15):
 To decide (questions in `docs/design/d3-scenes.md`):
 - **Q45, before Task 17:** what an audio stall does in DMX mode. Proposed: the quiet cue's scene (no new code). With
   no quiet scene the look holds; with the starter book (Q46) it is a blackout.
-- Built as assumptions in Task 15: Q41 (all 79 cues; a dual cue falls back to its plain one), Q42 (a scene is a whole
-  look), Q44 (no raw patterns), Q46 (`"blackout": true`; the starter book maps the quiet cue and SPACE to Blackout).
+- Built as assumptions in Task 15: Q41 (all 79 cues; a dual cue falls back to its plain one), Q44 (no raw patterns),
+  Q46 (`"blackout": true`; the starter book maps the quiet cue and SPACE to Blackout). Q42 (a scene is a whole look)
+  was decided on 17 Dec 2026: keep modes, per scene, built in Task 16.
 - Later tasks: Q40 (fades in D3: Task 18), Q43 (the Scenes tab and the cue grid in the tester: Tasks 19–20).
 
 **Task 14 (the pull-model frame clock, I4) is committed as `4bd741f`** and merged with PR #21. Its plan:
@@ -422,8 +444,8 @@ Results (Task 3):
 
 ## Next task
 
-Review and commit Task 15. Then Task 16 (the scene player, cuts only): its in-depth plan first. Q45 must be decided
-before Task 17. Still open from D3 prep:
+Review the Task 16 plan (`docs/plans/task-16-scene-player.md`), then build it. Q45 must be decided before Task 17.
+Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
 - Q36–Q39 (Task 14, `docs/design/frame-clock.md`);
