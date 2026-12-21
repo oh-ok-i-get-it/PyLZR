@@ -199,7 +199,7 @@ PyLZR ──Ethernet (Art-Net)──▶ Art-Net node ──DMX cable──▶ la
 
 Choose where PyLZR's cues go with **Control Mode** in Settings (⚙): **MIDI** (default, as above) or **DMX (Art-Net)**. Only one is active at a time. PyLZR sends DMX only while DMX is chosen; switching back to MIDI (or closing PyLZR) sends one blackout frame first, so the fixtures go dark rather than freezing on their last look.
 
-> In this version DMX mode sends what the **tester** sets (below). Sound Mode and keyboard cues don't drive DMX yet — scenes for that come in a later version. Use MIDI mode for shows in the meantime.
+In DMX mode, Sound Mode and the keyboard play **scenes** on your patched lasers (see [Scenes](#scenes) below).
 
 ### 1. Set up the node (Pknight CR011R)
 
@@ -248,6 +248,19 @@ With Control Mode on DMX, **Channel tester…** opens a window with three tabs: 
 
 > ⚠️ **Laser safety:** a laser responds the moment a slider moves. Aim it safely (never at people or reflective surfaces) and keep it covered or off while you explore.
 
+### Scenes
+
+In DMX mode, Sound Mode and the keyboard play **scenes**: named looks kept in `scenes.json`, in your [fixtures folder](#your-fixtures-folder). Each cue (Sound Mode's LOW/HIGH pair, or a key) plays the scene mapped to it, on every patched laser; a cue with no scene leaves the look as it is. The console shows each change, e.g. `Scene: Red tunnel (L2H0)`.
+
+- Until the Scenes tab comes (a later version), write `scenes.json` by hand: the format and an example are in [docs/fixtures.md §9](docs/fixtures.md). PyLZR reads it at start and each time you open Settings (⚙), so the scene playing shows your edit as soon as you open Settings.
+- Without a `scenes.json`, PyLZR uses one scene, **Blackout**, on the quiet cue and SPACE. Your file replaces it, so map those cues yourself.
+- If the audio input stops (unplugged, or its driver stopped) while Sound Mode is on, Sound Mode sends its quiet cue (LOW 0 / HIGH 0), so the quiet cue's scene plays: dark by default, or a calm look if you map one.
+- Entering DMX mode starts dark; with Sound Mode on, the current cue's scene plays straight away. Leaving DMX mode blacks out, as before.
+- The keyboard plays scenes only while Sound Mode is off, as in MIDI mode.
+- The tester's values win over the scene while it's open; closing it brings the scene back.
+
+> ⚠️ **Laser safety:** a scene lights the lasers the moment its cue comes. Aim them safely before you switch to DMX mode with Sound Mode on.
+
 ### Troubleshooting
 
 - **Amber indicator:** see the table above; almost always the cable or the computer's IP address.
@@ -274,7 +287,7 @@ If the answers stay blocked, PyLZR still sends DMX normally; you just won't see 
 
 ## Fixtures and patterns
 
-PyLZR describes a laser in two files: a **profile**, which says what every DMX value of every channel does (in the [Open Fixture Library](https://open-fixture-library.org) format), and a **binding**, which maps PyLZR's *attributes* (size, colour, position, …) onto that profile and holds the laser's pattern tags. Together they're a **fixture type**. Scenes and shows (coming in later versions) are written in attributes only, so another laser needs only its own binding, not a new show. The **Gruolin RGB Beam (36ch)** ships with PyLZR.
+PyLZR describes a laser in two files: a **profile**, which says what every DMX value of every channel does (in the [Open Fixture Library](https://open-fixture-library.org) format), and a **binding**, which maps PyLZR's *attributes* (size, colour, position, …) onto that profile and holds the laser's pattern tags. Together they're a **fixture type**. Scenes (see [Scenes](#scenes)) and shows are written in attributes only, so another laser needs only its own binding, not a new show. The **Gruolin RGB Beam (36ch)** ships with PyLZR.
 
 ### Patch your lasers
 
@@ -312,6 +325,7 @@ PyLZR keeps your fixture files in a `fixtures` folder next to its settings: `%AP
 
 - `patch.json`: your patched lasers.
 - `vocabulary.json`: the categories and scales you've added.
+- `scenes.json`: your scenes, and which cue plays which.
 - `bindings/…`: your copy of a binding, made the first time you tag a pattern. It's used instead of the shipped one.
 - `profiles/…`: profiles for other lasers. Download one from the Open Fixture Library, then write a binding for it.
 

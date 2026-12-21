@@ -14,11 +14,14 @@ from shipped import GRUOLIN
 
 from fakes import udp as fake_udp
 from helpers import artpollreply, dmx_packets, note_ons
+from player_rigs import KEYED, LIT, ONE, SHOW, look, write_show
 from pylzr.app import APP_KEYS, App
+from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.core.safety import EmergencyStop
 from pylzr.dmx import PortAddress
 from pylzr.dmx.dmx_output import BLACKOUT_REPEATS
-from pylzr.fixtures import Patch, PatchEntry, read_patch
+from pylzr.fixtures import Patch, PatchEntry, Scene, read_patch, write_scenes
+from pylzr.fixtures.scenes import STARTER
 from pylzr.gui.settings_store import DEFAULTS, SettingsStore
 
 
@@ -321,3 +324,110 @@ def test_dmx_mode_watches_for_answers_and_midi_mode_does_not(make_app):
     assert app.discovery._drain_timer.isActive()         # still watching after the search
     app.set_control_mode('MIDI')
     assert not app.discovery._drain_timer.isActive()
+
+
+# ── Scenes in DMX mode (D3) ──────────────────────────────────────────────
+
+def show_folder() -> Path:
+    """The fixtures folder, with a patch (Laser 1 at 1) and player_rigs.SHOW."""
+    folder = SettingsStore().fixtures_folder
+    write_show(folder)
+    return folder
+
+
+def sent() -> bytes:
+    return dmx_packets()[-1]['data']
+
+
+def test_the_player_plays_the_library(make_app):
+    folder = show_folder()
+    app = make_app()
+    assert app.player.rig.usable == ('Laser 1',) and app.player.book == SHOW
+    (folder / 'scenes.json').unlink()
+    assert make_app().player.book == STARTER
+
+
+def test_a_cue_in_dmx_mode_plays_its_scene(make_app):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.set_control_mode('DMX')
+    assert sent() == bytes(512)                              # dark until a cue
+    app.output.send(ModeCue(2, 0))                           # what sound mode calls
+    app.dmx_out._tick()
+    assert sent()[:36] == look(app, LIT) and sent()[0] == 255
+    app.output.send(KeyCue(17))                              # what the keyboard calls
+    app.dmx_out._tick()
+    assert sent()[:36] == look(app, KEYED)
+
+
+def test_cues_in_midi_mode_dont_reach_the_player(make_app):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.output.send(ModeCue(2, 0))
+    assert app.player.current is None
+    app.set_control_mode('DMX')
+    assert sent() == bytes(512)
+
+
+def test_leaving_dmx_blacks_the_player_out(make_app):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.set_control_mode('DMX')
+    app.output.send(ModeCue(2, 0))
+    app.dmx_out._tick()
+    assert sent()[0] == 255
+    app.set_control_mode('MIDI')
+    assert app.player.current is None
+    n = len(dmx_packets())
+    app.set_control_mode('DMX')
+    assert dmx_packets()[n]['data'] == bytes(512)            # start()'s first frame: the old look never comes back
+
+
+def test_fixture_changes_reach_the_player(make_app):
+    folder = show_folder()
+    app = make_app()
+    app.start()
+    app.set_control_mode('DMX')
+    app.output.send(ModeCue(2, 0))
+    app.dmx_out._tick()
+    app.save_patch(Patch(ONE.entries + (PatchEntry('Laser 2', ONE.entries[0].type, 37),)))
+    app.dmx_out._tick()
+    assert sent()[36:72] == look(app, LIT, 'Laser 2')
+    red = Scene('Lit', {'*': {'power': 'on', 'color': 'red', 'size': 0.5}})
+    book = SHOW.with_scene(red, replacing='Lit')
+    write_scenes(folder / 'scenes.json', book)               # edited by hand
+    app.reload_fixtures()                                     # as opening Settings does
+    app.dmx_out._tick()
+    assert app.player.book == book and sent()[:36] == look(app, red)
+
+
+def test_a_headless_app_started_in_dmx_mode_plays_a_key(make_app):
+    store = saved(app_control_mode='DMX')
+    write_show(store.fixtures_folder)
+    app = make_app(store=store)
+    app.start()
+    assert app.dmx_out.active and sent() == bytes(512)
+    app.key_pressed(Qt.Key_T)                                 # slot 17; sound mode is off
+    app.dmx_out._tick()
+    assert sent()[:36] == look(app, KEYED)
+
+
+def test_a_broken_scenes_file_plays_the_starter_book(make_app, caplog):
+    folder = SettingsStore().fixtures_folder
+    write_show(folder, book=None)
+    (folder / 'scenes.json').write_text('{"version": 1, "scenes": [', encoding='utf-8')
+    with caplog.at_level(logging.WARNING, logger='pylzr'):
+        app = make_app()
+        app.start()
+        app.reload_fixtures()
+    assert caplog.text.count('Fixtures: scenes.json: ') == 1
+    assert app.player.book == STARTER
+    app.set_control_mode('DMX')
+    app.output.send(ModeCue(2, 0))                           # no scene: the look holds
+    assert app.player.current is None
+    app.output.send(KeyCue(46))                              # SPACE: the starter book's Blackout
+    app.dmx_out._tick()
+    assert app.player.current.name == 'Blackout' and sent() == bytes(512)

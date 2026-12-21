@@ -18,7 +18,7 @@ suggested order of attack.
 | P1 | Exception hook and emergency stop | adopted | ROADMAP D2.5; PLAN task 3; `docs/design/safety-phase.md`; `docs/plans/task-3-emergency-stop.md` | done (`efa64b9`, review follow-up `c5a2601`) | 3 |
 | P2 | Blackout before anything that can block on exit | adopted | ROADMAP D2.5; PLAN task 1; `safety-phase.md` | done (`fdf17d1`) | 1 |
 | P3 | Send the blackout three times | adopted | ROADMAP D2.5; PLAN task 2; `safety-phase.md` (Q5 assumption) | done (`25e92de`) | 2 |
-| P4 | Detect an audio stall | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 6; `safety-phase.md` (Q15–Q20 decided, Q21 SPACE rule an assumption); `docs/plans/task-6-audio-stall.md`; answers `d4-dynamic-sound-mode.md` Q4; stall in DMX once scenes exist: `d3-scenes.md` Q45 (was Q6; decided 20 Dec 2026: the quiet cue's scene; built in PLAN task 17, commit pending) | done (`22d1942`; Q21 still an assumption) | 6 |
+| P4 | Detect an audio stall | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 6; `safety-phase.md` (Q15–Q20 decided, Q21 SPACE rule an assumption); `docs/plans/task-6-audio-stall.md`; answers `d4-dynamic-sound-mode.md` Q4; stall in DMX once scenes exist: `d3-scenes.md` Q45 (was Q6; decided 20 Dec 2026: the quiet cue's scene; built in PLAN task 17, commit pending review) | done (`22d1942`; Q21 still an assumption) | 6 |
 | P5 | Debounced settings writes | adopted | ROADMAP D2.5; PLAN task 4; `safety-phase.md`; `docs/plans/task-4-debounced-settings.md` | done (`37c8dc0`) | 4 |
 | P6 | Start without an input device | adopted (13 Nov; was deferred) | ROADMAP D2.5; PLAN task 7; `safety-phase.md` (Q20 decided, Q22 saved-device fallback an assumption); `docs/plans/task-7-no-input-device.md`; `app-object.md` failure modes | done (`4db39f7`; Q22 still an assumption) | 7 |
 | P7 | Cue logic before display redraws | adopted | ROADMAP D2.5; PLAN task 5; `safety-phase.md` | done (`211618f`) | 5 |
@@ -37,7 +37,7 @@ suggested order of attack.
 | I7 | 1024-sample hop, 2048-sample window | folded in | ROADMAP D4 (second component); `d4-dynamic-sound-mode.md` | planned | 15 |
 | I8 | Benchmarks behind `PYLZR_BENCH=1` | adopted | ROADMAP D4 (first, before I1 and I7, so they're measured); `d4-dynamic-sound-mode.md` migration step 0 | planned | 16 |
 | I9 | Move the pyqtgraph antialias option to `style.apply` | folded in | ROADMAP "Folded into other work": component 11, part 1 (next to I5); PLAN task 8; `docs/plans/task-8-pattern-cell.md` | done (`39dfa7f`) | 17 |
-| I10 | Build `library.rig()` once per `_show_fixtures` | folded in | I3: ROADMAP D3 prep 2; PLAN task 13; `app-object.md` migration step 2; `docs/plans/task-13-app-object.md`; `MainWindow._show_fixtures` (the `fixtures_changed` slot) | done (`7a4bbdb`) | 17 |
+| I10 | Build `library.rig()` once per `_show_fixtures` | folded in | I3: ROADMAP D3 prep 2; PLAN task 13; `app-object.md` migration step 2; `docs/plans/task-13-app-object.md`; `MainWindow._show_fixtures` (the `fixtures_changed` slot); since PLAN task 17 the one rig is `App.rig`, built in `App._fixtures_changed` and shared with the scene player (commit pending review) | done (`7a4bbdb`) | 17 |
 
 Items from section 5 (Plan changes) that are not P or I items:
 

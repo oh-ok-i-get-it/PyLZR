@@ -226,9 +226,10 @@ class MainWindow(QWidget):
 
     def _show_fixtures(self):
         """Show the library's types, patch and problems in Settings → DMX, and
-        give the tester the same rig: one per refresh (I10, ASSUMPTION(Q33))."""
+        give the tester the same rig: the app's, one per refresh, which the
+        scene player plays too (I10, ASSUMPTION(Q33))."""
         library, fixtures = self.app.library, self.settings_panel.dmx.fixtures
-        rig = library.rig()
+        rig = self.app.rig
         fixtures.set_types([(key, name, library.renderers[key].footprint) for key, name in library.types()])
         fixtures.set_patch(library.patch, rig.problems)
         fixtures.set_file_problems([str(problem) for problem in library.problems])
@@ -270,7 +271,7 @@ class MainWindow(QWidget):
             tester.patterns.binding_edited.connect(self._on_binding_edited)
             tester.patterns.vocabulary_edited.connect(self._on_vocabulary_edited)
             self._dmx_tester = tester
-            self._set_tester_rig(self.app.library.rig())
+            self._set_tester_rig(self.app.rig)
         self._dmx_tester.show()
         self._dmx_tester.raise_()
         self._dmx_tester.activateWindow()

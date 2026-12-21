@@ -1,10 +1,16 @@
 """Rigs and a scene book for the scene player's tests (test_player.py,
-test_player_golden.py): two tagged Gruolins, or a Gruolin and an EL-400."""
+test_player_golden.py): two tagged Gruolins, or a Gruolin and an EL-400.
+And a patch and a book written to the fixtures folder, for the app, window
+and safety tests (write_show), which run the shipped Gruolin binding."""
 
+import re
+from pathlib import Path
 from typing import Any
 
 import el400
-from pylzr.fixtures import AttrKey, Patch, PatchEntry, PatternRequest, Rig, Scene, SceneBook
+from pylzr.fixtures import (
+    CUE_KEYS, AttrKey, Patch, PatchEntry, PatternRequest, Rig, Scene, SceneBook, write_patch, write_scenes,
+)
 from shipped import tagged_gruolin
 
 GRUOLIN = tagged_gruolin()
@@ -48,3 +54,35 @@ def keys(state: dict[str, Any]) -> dict[AttrKey, Any]:
 
 def zeros(first: int, last: int) -> dict[int, int]:
     return dict.fromkeys(range(first, last + 1), 0)
+
+
+# ── A show in the fixtures folder (the app reads it through its library) ──
+
+ONE = Patch((PatchEntry('Laser 1', GRUOLIN.key, 1),))
+
+LIT   = Scene('Lit', {'*': {'power': 'on', 'color': 'green', 'size': 0.5}})
+QUIET = Scene('Quiet', {'*': {'power': 'on', 'color': 'blue', 'size': 0.2}})
+KEYED = Scene('Keyed', {'*': {'power': 'on', 'color': 'red'}})
+
+# The 15 plain mode cues other than the quiet one: dual cues fall back to them (Q41), so a test needn't know which
+# cue its audio makes
+PLAIN_LIT_CUES = tuple(key for key in CUE_KEYS if re.fullmatch(r'L\dH\d', key) and key != 'L0H0')
+
+SHOW = SceneBook((LIT, QUIET, KEYED, BLACKOUT),
+                 {**dict.fromkeys(PLAIN_LIT_CUES, 'Lit'), 'L0H0': 'Quiet', 'K17': 'Keyed', 'K46': 'Blackout'})
+
+
+def write_show(folder: Path, book: SceneBook | None = SHOW, patch: Patch = ONE):
+    """patch.json and (unless `book` is None) scenes.json in the fixtures folder."""
+    folder.mkdir(parents=True, exist_ok=True)
+    write_patch(folder / 'patch.json', patch)
+    if book is not None:
+        write_scenes(folder / 'scenes.json', book)
+
+
+def look(app, scene: Scene, name: str = 'Laser 1') -> bytes:
+    """Channels 1–36: `scene` on the patch's first laser, rendered by the app's own library."""
+    rig = app.library.rig()
+    start = rig.patch.entry(name).address
+    frame = rig.render({name: scene.state_for(name)})
+    return bytes(frame[c] for c in range(start, start + 36))

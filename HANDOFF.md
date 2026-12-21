@@ -5,8 +5,9 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 17 (playback in the app) is planned, not built.** Plan: `docs/plans/task-17-playback-in-the-app.md`.
-Expected suite: 1816 (1797 + 19). Baseline at `38944d1`: 1797 passed (20 Dec 2026).
+**Task 17 (playback in the app) is built, not committed; the hardware check is still to do (yours).** Plan
+(committed as `415c10d`): `docs/plans/task-17-playback-in-the-app.md`. Suite: **1816 passed** (1797 + 19, as planned).
+Baseline at `38944d1`: 1797 passed (20 Dec 2026).
 - **Q45 decided (20 Dec 2026): an audio stall in DMX mode plays the quiet cue's scene**, through the cue map (no new
   code). With the starter book that is Blackout.
 - `App.player`, installed as DMX's frame source and cue handler, told about every fixture change.
@@ -16,6 +17,24 @@ Expected suite: 1816 (1797 + 19). Baseline at `38944d1`: 1797 passed (20 Dec 202
   scene. The design note and PLAN are fixed.
 - `DMXOutput.send`'s debug line names "not sending" instead of "no scene player yet".
 - README gets a Scenes section in DMX Output. Then the hardware check (plan §7.6), yours.
+
+Results (Task 17):
+- `pytest -q`: 1816 passed, three runs in a row (16.17 s, 16.06 s, 15.94 s), with `PYTHONDONTWRITEBYTECODE=1`.
+  `ruff check .`: clean. `tests/golden/` unchanged.
+- **Deviation, found by the suite:** the plan had the player build its own rig. The first full run failed
+  `test_each_fixtures_refresh_builds_one_rig` (audit I10: one `library.rig()` per refresh). Fixed on the first try:
+  `App.rig` is built once in `_build` and in each `_fixtures_changed`, and the player, the Fixtures list
+  (`MainWindow._show_fixtures`) and the tester (`_open_dmx_tester`) all use it. So `gui/main_window.py` changed too
+  (two lines), and I10's audit row says where the rig lives now. The plan's §9 and §3 are corrected.
+- Only `app.py` wires the player (`set_frame_source`, `set_cue_handler`); nothing else in `src/` does.
+- Startup cost (measured, not a test): `library.rig()` plus `ScenePlayer(…)` on a two-laser patch took about
+  0.002 ms (renderers are cached by the library).
+- Regression table (plan §7.5, `scratchpad/regress17.py`): all 12 rows caught (the plan's 11, plus "the window builds
+  its own rig again"). Every file was restored byte for byte (`git diff --stat` identical before and after) and its
+  `__pycache__` cleared.
+- Small additions beyond the plan: the README's Scenes part has a laser-safety note (a scene lights the lasers the
+  moment its cue comes), and #14 also checks that closing the tester brings the scene back.
+- **Hardware check (plan §7.6): not run yet.** Nothing here drove a real laser, node or MIDI port.
 
 **Task 16 (the scene player, cuts only, with keep modes) is committed as `38944d1`.** Plan (committed as
 `4460d72`): `docs/plans/task-16-scene-player.md`. Suite: **1797 passed** (1732 + 65, as planned).
@@ -483,8 +502,8 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 17 plan (`docs/plans/task-17-playback-in-the-app.md`), then build it. It ends with your hardware
-check (plan §7.6).
+Review Task 17, run the hardware check (plan §7.6) and note what you see here, then commit. Next: plan Task 18
+(fades).
 Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);

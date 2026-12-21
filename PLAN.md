@@ -146,7 +146,7 @@ the new one checked by hand (plan §7.3); the regression table (plan §7.6), run
 
 ---
 
-## Task 17 — Playback in the app (D3 step 3) [careful]
+## Task 17 — Playback in the app (D3 step 3) [careful] — DONE (1816 tests; hardware check pending)
 
 - Design: `docs/design/d3-scenes.md`.
 - In-depth plan: `docs/plans/task-17-playback-in-the-app.md`.
@@ -155,7 +155,8 @@ the new one checked by hand (plan §7.3); the regression table (plan §7.6), run
   quiet cue with no scene holds the look.
 
 **Files:**
-- Changed: `app.py`, `engine.py` (`resend_cue`), `dmx/dmx_output.py` (a debug line), `README.md` (DMX Output: a
+- Changed: `app.py` (`player`, `rig`), `engine.py` (`resend_cue`), `dmx/dmx_output.py` (a debug line),
+  `gui/main_window.py` (uses `app.rig`: one rig per refresh, I10), `README.md` (DMX Output: a
   Scenes section; until Tasks 19–20, write `scenes.json` by hand, `docs/fixtures.md` §9), `docs/fixtures.md` (§9's
   first line).
 - Tests: `test_app.py`, `test_main_window_dmx.py`, `test_safety.py`, `test_engine.py`, `test_dmx_output.py`;

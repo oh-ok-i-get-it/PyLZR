@@ -102,7 +102,7 @@ class DMXOutput(QObject):
     answer; they stay 'sending' and work just the same.
 
     send() accepts cues so DMX can stand in for MIDI. It hands them to the
-    cue handler (the scene player, D3) and does nothing without one.
+    cue handler (the scene player) and does nothing without one.
 
     The base layer comes from the frame source (set_frame_source; D3: the
     scene player's frame), asked on every tick with that tick's FrameTime from
@@ -338,10 +338,12 @@ class DMXOutput(QObject):
         sending; otherwise, or with none installed, it's logged at DEBUG and
         nothing changes. An exception from the handler is not caught here: it
         reaches the exception hook (emergency stop)."""
-        if self._cue_handler is not None and self.active:
-            self._cue_handler(cue)
-        else:
+        if self._cue_handler is None:
             log.debug(f'DMX: cue {cue!r} (no scene player yet — nothing to show)')
+        elif not self.active:                       # e.g. after an emergency stop, until MIDI and back to DMX
+            log.debug(f"DMX: cue {cue!r} not played: DMX isn't sending")
+        else:
+            self._cue_handler(cue)
 
     # ── Sending ─────────────────────────────────────────────────────────
 

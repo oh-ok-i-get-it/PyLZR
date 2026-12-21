@@ -28,8 +28,10 @@ from fakes.udp import FakeSocket
 from helpers import (
     FakeClock, dmx_packets, note_messages, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
 )
+from player_rigs import KEYED, look, write_show
 from pylzr.core.safety import EmergencyStop, install_excepthook
 from pylzr.gui import settings_store
+from pylzr.gui.settings_store import SettingsStore
 from pylzr.dmx.dmx_output import BLACKOUT_REPEATS
 
 SPACE_ON  = [0x90, 106, 112]
@@ -755,3 +757,56 @@ def test_sound_mode_toggled_during_a_stall_sends_space_once(stalling):
         h.key(Qt.Key_Shift)
     assert w.app.engine.sound_mode.enabled
     assert ons() == [LIT, 106]
+
+
+# ── Scenes and the emergency stop (D3) ───────────────────────────────────
+
+def keyed_in_dmx(make_window, **kwargs):
+    """DMX mode with a patch and player_rigs.SHOW; key t (sound mode off) plays Keyed."""
+    write_show(SettingsStore().fixtures_folder)
+    h = make_window(**kwargs)
+    set_mode(h.window, 'DMX')
+    h.key(Qt.Key_T)
+    h.window.app.dmx_out._tick()
+    assert frames()[-1][:36] == look(h.window.app, KEYED)
+    return h
+
+
+def back_to_dmx_is_dark_then_plays(h):
+    w = h.window
+    set_mode(w, 'MIDI')
+    n = len(dmx_packets())
+    set_mode(w, 'DMX')
+    assert w.app.dmx_out.active
+    assert frames()[n] == bytes(512) and w.app.player.current is None     # the old look doesn't come back
+    h.key(Qt.Key_T)
+    w.app.dmx_out._tick()
+    assert frames()[-1][:36] == look(w.app, KEYED)
+
+
+def test_an_emergency_stop_with_a_scene_playing_resumes_dark(safety, make_window, qapp):
+    h = keyed_in_dmx(make_window, safety=safety)
+    w = h.window
+    raise_in_a_slot()
+    qapp.processEvents()
+    assert not w.app.dmx_out.active and frames()[-1] == bytes(512)
+    n = len(dmx_packets())
+    h.key(Qt.Key_Space)                                  # a cue while DMX isn't sending: not played
+    assert w.app.player.current == KEYED and len(dmx_packets()) == n     # still Keyed, not SPACE's Blackout
+    back_to_dmx_is_dark_then_plays(h)
+
+
+def test_a_failing_renderer_stops_dmx_and_resumes_dark(make_window, qapp, monkeypatch):
+    h = keyed_in_dmx(make_window)
+    w = h.window
+
+    def broken(*_):
+        raise RuntimeError('renderer bug')
+    monkeypatch.setattr(w.app.player.rig, 'render_fixture', broken)
+    h.key(Qt.Key_T)
+    for _ in range(3):
+        w.app.dmx_out._tick()                            # three source failures in a row: DMX's own stop
+    qapp.processEvents()
+    assert not w.app.dmx_out.active and frames()[-1] == bytes(512)
+    monkeypatch.undo()
+    back_to_dmx_is_dark_then_plays(h)

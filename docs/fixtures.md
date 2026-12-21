@@ -388,7 +388,8 @@ and overlapping a laser listed before it. A laser with a problem is skipped when
 
 ## 9. `scenes.json`
 
-> PyLZR reads this file in this version but doesn't play it yet. From v0.7.0, DMX mode plays the scenes on their cues.
+> DMX mode plays these scenes on their cues (README, DMX Output). PyLZR reads the file at start and each time Settings
+> (⚙) opens.
 
 Named looks, written in attributes, and which cue plays which. Sound mode's cues and the keyboard's keys choose the
 scene, as they choose a note in MIDI mode.

@@ -8,6 +8,7 @@ from fakes import udp as fake_udp
 from helpers import (
     FakeClock, artpollreply, dmx_packets, note_ons, stall, tone_chunks, wait_for_note_offs, wait_until, watch_with,
 )
+from player_rigs import LIT, QUIET, SHOW, look, write_show
 from pylzr.core import AVG_COUNT_RATE_DEFAULT
 from pylzr.dmx import build_artpoll
 from pylzr.gui.settings_store import DEFAULTS, SettingsStore
@@ -310,7 +311,7 @@ def test_search_ends_by_itself_in_the_app(harness):
 
 # ── Audio stall (audit P4, design Q15) ───────────────────────────────────
 
-def test_an_audio_stall_leaves_dmx_alone(harness):
+def test_an_audio_stall_doesnt_stop_dmx(harness):
     w = harness.window
     set_mode(harness, 'DMX')
     harness.key(Qt.Key_Shift)                            # sound mode on
@@ -339,3 +340,74 @@ def test_dmx_and_the_tester_work_with_no_input_device(make_window):
     n = len(dmx_packets())
     wait_until(lambda: len(dmx_packets()) >= n + 2)
     assert all(f[0] == 255 for f in frames()[n:])
+
+
+# ── Scenes in DMX mode (D3) ──────────────────────────────────────────────
+
+def with_show(make_window, book=SHOW):
+    """A window whose fixtures folder holds a patch (Laser 1 at 1) and `book`."""
+    write_show(SettingsStore().fixtures_folder, book)
+    return make_window()
+
+
+def lit_by_sound(harness):
+    """DMX mode, sound mode on, one loud window: Lit plays (every lit cue is Lit)."""
+    set_mode(harness, 'DMX')
+    one_cue_of_loud_audio(harness)
+    harness.window.app.dmx_out._tick()
+
+
+def test_sound_mode_plays_scenes_in_dmx_mode(make_window):
+    h = with_show(make_window)
+    lit_by_sound(h)
+    assert frames()[-1][:36] == look(h.window.app, LIT) and frames()[-1][0] == 255
+    assert note_ons() == []
+
+
+def test_entering_dmx_with_sound_mode_on_plays_the_current_scene(make_window):
+    h = with_show(make_window)
+    one_cue_of_loud_audio(h)                             # MIDI mode
+    assert len(note_ons()) == 1
+    n = len(dmx_packets())
+    set_mode(h, 'DMX')
+    assert frames()[n] == bytes(512)                     # dark first
+    h.window.app.dmx_out._tick()
+    assert frames()[-1][:36] == look(h.window.app, LIT)  # with no new audio
+
+
+def test_the_tester_still_overrides_a_scene(make_window):
+    h = with_show(make_window)
+    lit_by_sound(h)
+    tester = open_tester(h)
+    tester.channels._start_box.setValue(5)
+    tester.channels._sliders[0].setValue(200)
+    h.window.app.dmx_out._tick()
+    assert frames()[-1][4] == 200 and frames()[-1][0] == 255
+    tester.close()
+    h.window.app.dmx_out._tick()
+    assert frames()[-1][:36] == look(h.window.app, LIT)
+
+
+@pytest.mark.parametrize('quiet', ['quiet look', 'blackout'])
+def test_a_stall_in_dmx_mode_plays_the_quiet_scene(make_window, quiet):
+    """Q45: a stall sends the quiet cue, which plays its scene."""
+    book = SHOW if quiet == 'quiet look' else SHOW.with_cue('L0H0', 'Blackout')
+    h = with_show(make_window, book)
+    w = h.window
+    lit_by_sound(h)
+    assert frames()[-1][0] == 255
+    stall(w.app.engine, watch_with(w.app.engine, FakeClock()))
+    w.app.dmx_out._tick()
+    if quiet == 'quiet look':
+        assert w.app.player.current.name == 'Quiet' and frames()[-1][:36] == look(w.app, QUIET)
+    else:
+        assert w.app.player.current.name == 'Blackout' and frames()[-1] == bytes(512)
+    assert not w.app.safety.triggered
+
+
+def test_closing_with_a_scene_playing_blacks_out(make_window):
+    h = with_show(make_window)
+    lit_by_sound(h)
+    assert frames()[-1][0] == 255
+    h.close()
+    assert frames()[-3:] == [bytes(512)] * 3

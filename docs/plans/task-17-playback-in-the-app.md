@@ -183,6 +183,7 @@ depend on which cue the fake audio makes.
 | Name | Kind |
 |---|---|
 | `App.player` | new |
+| `App.rig` (added while building: one rig per refresh, I10) | new |
 | `AudioEngine.resend_cue()` | new (from `set_sound_mode`) |
 | `DMXOutput.send`'s debug line while not sending | changed |
 | `tests/player_rigs.py`: `ONE`, `LIT`, `QUIET`, `KEYED`, `SHOW`, `PLAIN_LIT_CUES`, `write_show`, `look` | new |
@@ -362,9 +363,10 @@ Other decisions (design-note fixes, said in the commit), from section 1:
 - **Back to DMX after an emergency stop is like any entry to DMX:** dark first, then, with sound mode on, the current
   cue's scene. The alternative is to stay dark until the music changes, which would need a flag for "entered after a
   stop".
-- **The player has its own rig**, built by `library.rig()` in `_fixtures_changed`, apart from the window's (I10's "one
-  rig per refresh" is about the list and the tester showing the same thing; the player's rig is built from the same
-  library at the same time).
+- ~~**The player has its own rig**~~ **Corrected while building:** `test_each_fixtures_refresh_builds_one_rig` pins
+  I10 (one `library.rig()` per refresh), and a second rig for the player failed it. Built instead: `App.rig`, built
+  once in `_build` and in each `_fixtures_changed`, shared by the player, the Fixtures list and the tester
+  (`MainWindow._show_fixtures` and `_open_dmx_tester` use `app.rig`). Regression row 12.
 - **DMX's debug line while not sending** names the reason (item 3).
 
 For the later tasks:

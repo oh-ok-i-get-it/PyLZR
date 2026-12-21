@@ -153,6 +153,17 @@ def test_the_cue_handler_is_not_called_while_stopped(out):
     assert got == []
 
 
+def test_a_cue_while_not_sending_is_logged_as_such(out, caplog):
+    got = []
+    out.set_cue_handler(got.append)
+    with caplog.at_level('DEBUG', logger='pylzr'):
+        out.send(ModeCue(1, 0))                  # never started
+    assert got == []
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("DMX isn't sending" in m for m in messages)
+    assert not any('no scene player' in m for m in messages)
+
+
 def test_removing_the_cue_handler(out, caplog):
     got = []
     out.set_cue_handler(got.append)

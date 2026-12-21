@@ -198,8 +198,13 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - architecture tests: `show/` loads nothing heavy and imports only `fixtures/` and the pure core modules (`cues`,
      `clock`, `app_logger`); `fixtures/` can't import `show/`.
 3. `App` installs the source and the cue handler; the keyboard and sound mode now light the laser in DMX mode with a
-   hand-written `scenes.json`. Hardware check here. Q45 decided first (20 Dec 2026). PLAN Task 17. Planned in
-   `docs/plans/task-17-playback-in-the-app.md`: `App.player`, `AudioEngine.resend_cue()` on entering DMX mode.
+   hand-written `scenes.json`. Hardware check here. Q45 decided first (20 Dec 2026). PLAN Task 17. **Built** as
+   planned in `docs/plans/task-17-playback-in-the-app.md`:
+   - `App.player`, DMX's frame source and cue handler, given the rig and book in every `_fixtures_changed`;
+   - `App.rig`, one per refresh, shared by the player, the Fixtures list and the tester (I10);
+   - leaving DMX mode calls `player.blackout()`; entering it calls `AudioEngine.resend_cue()` after `start()`;
+   - `DMXOutput.send` logs "DMX isn't sending" for a cue while stopped;
+   - the README's DMX Output section has a Scenes part.
 4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18.
 5. GUI, in two tasks:
    - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19;
