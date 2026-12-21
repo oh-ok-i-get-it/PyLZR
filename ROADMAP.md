@@ -39,7 +39,8 @@ source, sound mode and the keyboard driving DMX with no other lighting software.
 fixtures. The `blackout` event. PLAN Tasks 15–21 (branch `hayden/scenes`):
 1. The scene file, `scenes.json` (Task 15).
 2. The scene player, cuts only (Task 16).
-3. Playback in the app (Task 17; hardware check). Decide the design's Q45 (an audio stall in DMX mode) before it.
+3. Playback in the app (Task 17; hardware check). The design's Q45 (an audio stall in DMX mode) is decided: the
+   quiet cue's scene.
 4. Fades (Task 18).
 5. The Scenes tab (Task 19), then the cue grid and the Blackout button (Task 20).
 6. Docs and v0.7.0 (Task 21).

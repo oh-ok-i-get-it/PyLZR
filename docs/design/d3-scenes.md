@@ -12,7 +12,8 @@ The changes:
 - **`go(scene)` takes no time.** `on_cue` has no `FrameTime`, so a change starts at the next `frame(t)`.
 - **The player zeros channels it wrote that are no longer patched.**
 - **`App` blacks the player out on leaving DMX mode,** so the base layer isn't still lit on the next `start()`. It
-  resets sound mode on entering DMX mode, so the current mode's scene plays.
+  resets sound mode on entering DMX mode, so the current mode's scene plays. (Task 17 resends the cue instead: see
+  below.)
 - **"Dark" in content is the `blackout` event in a state,** and a book you haven't saved starts with a Blackout scene
   on the quiet cue and SPACE (Q46, new).
 - **The open questions continue the global numbering** (Q40–Q45, then Q46).
@@ -31,6 +32,14 @@ Updated 17 Dec 2026 while planning Task 16 (`docs/plans/task-16-scene-player.md`
   fixture's default), `layers` (layers it doesn't touch, and whole-fixture settings it doesn't set, keep what they
   show) or `everything` (every key it doesn't set keeps). So the player keeps the look shown, in attributes, and the
   look each scene went over. Q47 (new): a `keep` scene after a blackout keeps nothing.
+
+Updated 20 Dec 2026 while planning Task 17 (`docs/plans/task-17-playback-in-the-app.md`):
+- **Q45 is decided:** a stall plays the quiet cue's scene, through the cue map.
+- **Entering DMX mode resends the current cue at once** (`AudioEngine.resend_cue()`, after `dmx_out.start()`). The
+  note said `App` "resets sound mode on entering it". After a reset the next window sends the cue, but a stalled input
+  has no windows, so DMX would stay dark rather than play the quiet scene.
+- **Every way back to sending passes through leaving DMX mode** (the emergency stop asks for MIDI and back), so
+  `player.blackout()` there also makes DMX resume dark after a stop.
 
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
@@ -189,7 +198,8 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - architecture tests: `show/` loads nothing heavy and imports only `fixtures/` and the pure core modules (`cues`,
      `clock`, `app_logger`); `fixtures/` can't import `show/`.
 3. `App` installs the source and the cue handler; the keyboard and sound mode now light the laser in DMX mode with a
-   hand-written `scenes.json`. Hardware check here. Q45 decided first. PLAN Task 17.
+   hand-written `scenes.json`. Hardware check here. Q45 decided first (20 Dec 2026). PLAN Task 17. Planned in
+   `docs/plans/task-17-playback-in-the-app.md`: `App.player`, `AudioEngine.resend_cue()` on entering DMX mode.
 4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18.
 5. GUI, in two tasks:
    - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19;
@@ -219,6 +229,6 @@ source failures.
 | Q42 (was Q3) | Per-layer scenes: is a scene always both layers, or can it leave a layer untouched (today "unset" means the fixture's default, and for `pattern` it means dark)? | **Decided 17 Dec 2026: both, per scene.** `keep`: `nothing` (default; unset is the fixture's default), `layers` (layers the scene doesn't touch and whole-fixture settings it doesn't set keep what they show), `everything` (every unset key keeps). Merged over the look shown when the scene starts | — | Tasks 16, 18, 19, 20 |
 | Q43 (was Q4) | Where scenes are edited: a tab in the tester window (reuses the Attributes grid) or a new window? And the cue grid: Settings → DMX or the tester? | Both in a Scenes tab in the tester window | a new window; the grid in Settings → DMX | Tasks 19, 20 |
 | Q44 (was Q5) | Should a scene remember raw (untagged) patterns, or only tagged requests? Raw ties a scene to one laser. | Only requests (content speaks only attributes); capture asks you to tag a raw pattern first | raw values per scene | Tasks 15, 19 |
-| Q45 (was Q6) | What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet scene (the LOW 0 / HIGH 0 cue's scene, which D2.5 Task 6's quiet cue reaches through the cue→scene map unchanged), or black out? An unattended show with a dead microphone is the case it is for (`safety-phase.md` Q15). | **To decide before Task 17.** Proposed: the quiet scene, with no new code; with no quiet scene the look holds. With Q46's starter book that is a blackout | hold always; black out always (a stall-specific rule) | Task 17 |
+| Q45 (was Q6) | What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet scene (the LOW 0 / HIGH 0 cue's scene, which D2.5 Task 6's quiet cue reaches through the cue→scene map unchanged), or black out? An unattended show with a dead microphone is the case it is for (`safety-phase.md` Q15). | **Decided 20 Dec 2026: the quiet cue's scene**, through the cue map, with no new code; with no quiet scene the look holds. With Q46's starter book that is a blackout | — | Task 17 |
 | Q46 (new) | How is "dark" written in content, and what does a book you haven't saved hold? | `"blackout": true` in a state (the core event attribute), rendered as the fixture's channels at 0. The starter book is a "Blackout" scene on the quiet cue and SPACE, as SPACE is SoundSwitch's blackout look over MIDI | a reserved cue target instead of a scene; an empty starter book | Tasks 15, 16, 17 |
 | Q47 (new) | After a blackout, does a `keep` scene keep the look from before it? | No: dark is the look shown, so a `keep` scene after a blackout goes over the fixtures' defaults (on the Gruolin: power off unless it sets power) | blackout as a mute: `keep` scenes build on the look before the blackout | Task 16 |

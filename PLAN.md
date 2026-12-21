@@ -26,12 +26,12 @@ app working:
 | 21 | 6 | README, `docs/fixtures.md`, v0.7.0 | docs |
 
 Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6), Q46 is new (how
-"dark" is written), and so is Q47 (what a `keep` scene keeps after a blackout). Q42 is decided: `keep` per scene. Each is built as the most reversible option and marked `# ASSUMPTION(Q<n>)`, except **Q45 (what
-an audio stall does in DMX mode), which you decide before Task 17**. The table is in the design note.
+"dark" is written), and so is Q47 (what a `keep` scene keeps after a blackout). Q42 is decided: `keep` per scene. Q45 is decided: a stall plays the quiet cue's scene. The others are built as the most
+reversible option and marked `# ASSUMPTION(Q<n>)`. The table is in the design note.
 
 Every task ends with:
-- `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16. Later tasks
-  give theirs in their plans.
+- `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
+  Task 17. Later tasks give theirs in their plans.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -148,37 +148,48 @@ the new one checked by hand (plan §7.3); the regression table (plan §7.6), run
 
 ## Task 17 — Playback in the app (D3 step 3) [careful]
 
-**Decide Q45 first** (design note): what an audio stall does in DMX mode. Built as by default:
-- the quiet cue's scene, through the cue map: no new code, since the stall already sends the quiet cue (Task 6);
-- with the starter book (Q46) that is the Blackout scene;
-- a quiet cue with no scene holds the look.
+- Design: `docs/design/d3-scenes.md`.
+- In-depth plan: `docs/plans/task-17-playback-in-the-app.md`.
+- **Q45 is decided (20 Dec 2026): an audio stall in DMX mode plays the quiet cue's scene**, through the cue map: no
+  new code, since the stall already sends the quiet cue (Task 6). With the starter book (Q46) that is Blackout; a
+  quiet cue with no scene holds the look.
 
 **Files:**
-- Changed: `app.py`, `README.md` (the DMX section: DMX mode plays scenes; until Tasks 19–20, write `scenes.json` by
-  hand, `docs/fixtures.md` §9), `docs/fixtures.md` (drop §9's "from v0.7.0" line).
-- Tests: `test_app.py`, `test_main_window_dmx.py`, `test_safety.py`.
+- Changed: `app.py`, `engine.py` (`resend_cue`), `dmx/dmx_output.py` (a debug line), `README.md` (DMX Output: a
+  Scenes section; until Tasks 19–20, write `scenes.json` by hand, `docs/fixtures.md` §9), `docs/fixtures.md` (§9's
+  first line).
+- Tests: `test_app.py`, `test_main_window_dmx.py`, `test_safety.py`, `test_engine.py`, `test_dmx_output.py`;
+  `tests/player_rigs.py` (a patch and a book for the app).
 
 **Change:**
 - `App` builds `self.player = ScenePlayer(library.rig(), library.scenes)`, installs `player.frame` as the DMX frame
-  source and `player.on_cue` as the DMX cue handler, and calls `set_rig` / `set_book` in `_fixtures_changed`.
-- **Leaving DMX mode:** `player.blackout()`, so the base layer is dark on the next `start()` and the old look never
-  flashes up.
-- **Entering DMX mode** with sound mode on: `engine.sound_mode.reset()`, so the next averaging window sends the
-  current mode's cue and its scene plays (sound mode only sends on change).
+  source and `player.on_cue` as the DMX cue handler, and calls `set_rig` / `set_book` in `_fixtures_changed` (start,
+  every save, and each time Settings opens and reloads the folder).
+- **Leaving DMX mode:** `player.blackout()`, so the next `start()` sends dark first and the old look never flashes up.
+  Every way back to sending, the emergency stop's included, passes through here.
+- **Entering DMX mode:** after `dmx_out.start()`, `engine.resend_cue()`: with sound mode on, the current cue goes out
+  at once (the quiet cue during a stall, else the last window's), so its scene plays. New in `AudioEngine`, taken out
+  of `set_sound_mode(True)`. (PLAN said `sound_mode.reset()`, which waits a window and never plays the quiet scene
+  during a stall.)
+- `DMXOutput.send`: while not sending, the debug line says so, instead of "no scene player yet".
 - Startup: a broken `scenes.json` is logged with the other fixture problems (already, through `library.problems`).
 
 **Acceptance:**
 - In DMX mode, a `ModeCue` changes the sent frame to its scene, and a `KeyCue` likewise.
-- In MIDI mode, nothing reaches DMX.
+- In MIDI mode, nothing reaches the player.
 - The tester's override still wins.
-- Leaving and re-entering DMX starts dark until a cue.
+- Leaving and re-entering DMX starts dark; with sound mode on, the current cue's scene follows at once.
 - A stall in DMX mode plays the quiet cue's scene (Q45).
-- The emergency stop and close still black out.
+- The emergency stop and close still black out, and DMX resumes dark after a stop.
 - Headless `App()` + `start()` in DMX mode with a `scenes.json` plays a cue.
 
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1816); `ruff check .`; golden files unchanged; the
+regression table (plan §7.5).
+
 **Hardware check (you):** two Gruolins (or one, patched twice), a hand-written `scenes.json` with four scenes on mode
-cues, one on a key, and a Blackout scene on `K46` (SPACE). Your file replaces the starter book, so map SPACE yourself.
-Sound mode switches looks, the keyboard plays its scene, SPACE blacks out, and the tester still overrides.
+cues, one on a key, a quiet look on `L0H0`, and a Blackout scene on `K46` (SPACE). Your file replaces the starter book,
+so map SPACE yourself. Sound mode switches looks, the keyboard (sound mode off) plays its scene, SPACE blacks out, the
+tester still overrides, unplugging the audio plays the quiet look. The full list is in the plan, §7.6.
 
 ---
 

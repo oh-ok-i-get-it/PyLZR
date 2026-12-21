@@ -5,8 +5,20 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 16 (the scene player, cuts only, with keep modes) is built, not committed.** Plan (committed as `4460d72`):
-`docs/plans/task-16-scene-player.md`. Suite: **1797 passed** (1732 + 65, as planned).
+**Task 17 (playback in the app) is planned, not built.** Plan: `docs/plans/task-17-playback-in-the-app.md`.
+Expected suite: 1816 (1797 + 19). Baseline at `38944d1`: 1797 passed (20 Dec 2026).
+- **Q45 decided (20 Dec 2026): an audio stall in DMX mode plays the quiet cue's scene**, through the cue map (no new
+  code). With the starter book that is Blackout.
+- `App.player`, installed as DMX's frame source and cue handler, told about every fixture change.
+- Leaving DMX mode blacks the player out; that also makes DMX resume dark after an emergency stop.
+- Entering DMX mode calls a new `AudioEngine.resend_cue()` after `start()`: with sound mode on, the current cue's
+  scene plays at once. PLAN said `sound_mode.reset()`, which waits a window and, during a stall, never plays the quiet
+  scene. The design note and PLAN are fixed.
+- `DMXOutput.send`'s debug line names "not sending" instead of "no scene player yet".
+- README gets a Scenes section in DMX Output. Then the hardware check (plan §7.6), yours.
+
+**Task 16 (the scene player, cuts only, with keep modes) is committed as `38944d1`.** Plan (committed as
+`4460d72`): `docs/plans/task-16-scene-player.md`. Suite: **1797 passed** (1732 + 65, as planned).
 - **Q42 decided (17 Dec 2026): keep modes, per scene.** `Scene.keep` is `nothing` (default: a whole look), `layers`
   (untouched layers and unset whole-fixture settings keep what they show) or `everything` (every unset key keeps).
   A small follow-up to Task 15's `scenes.py`, file format (written only when not `nothing`) and `docs/fixtures.md` §9.
@@ -106,8 +118,8 @@ Results (Task 15):
 - `ROADMAP.md`: D3 prep merged; D3 names its tasks. `safety-phase.md` Q15 points at Q45.
 
 To decide (questions in `docs/design/d3-scenes.md`):
-- **Q45, before Task 17:** what an audio stall does in DMX mode. Proposed: the quiet cue's scene (no new code). With
-  no quiet scene the look holds; with the starter book (Q46) it is a blackout.
+- **Q45:** decided 20 Dec 2026: an audio stall in DMX mode plays the quiet cue's scene (no new code). With no quiet
+  scene the look holds; with the starter book (Q46) it is a blackout.
 - Built as assumptions in Task 15: Q41 (all 79 cues; a dual cue falls back to its plain one), Q44 (no raw patterns),
   Q46 (`"blackout": true`; the starter book maps the quiet cue and SPACE to Blackout). Q42 (a scene is a whole look)
   was decided on 17 Dec 2026: keep modes, per scene, built in Task 16.
@@ -471,9 +483,8 @@ Results (Task 3):
 
 ## Next task
 
-Review and commit Task 16. Then decide Q45 (what an audio stall does in DMX mode), and plan Task 17 (playback in
-the app). Task 17's plan must cover what plan §9 notes for it: after `DMXOutput.panic()` no frames are pulled, so
-leaving DMX mode calls `blackout()`, and the panic → MIDI → DMX path must come back dark.
+Review the Task 17 plan (`docs/plans/task-17-playback-in-the-app.md`), then build it. It ends with your hardware
+check (plan §7.6).
 Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
