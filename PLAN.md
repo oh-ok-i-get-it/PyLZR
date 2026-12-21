@@ -32,7 +32,7 @@ reversible option and marked `# ASSUMPTION(Q<n>)`. The table is in the design no
 
 Every task ends with:
 - `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
-  Task 17, 1843 after Task 18. Later tasks give theirs in their plans.
+  Task 17, 1843 after Task 18, 1885 after Task 19. Later tasks give theirs in their plans.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -240,24 +240,42 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ## Task 19 — The Scenes tab (D3 step 5, part 1) [careful]
 
-Q43 (where scenes are edited) is built as a fourth tab in the tester window, next to Attributes. It uses the same
-override layer for trying a scene.
+- Design: `docs/design/d3-scenes.md` (GUI).
+- In-depth plan: `docs/plans/task-19-scenes-tab.md`.
+- Q43 (where scenes are edited) is built as a fourth tab in the tester window, next to Patterns. It uses the same
+  override layer for trying a scene.
+- Q49 is new, built as an assumption: Try shows a `keep` scene over the look the player shows now.
+
+**Files:**
+- New: `gui/scenes_tab.py`, `tests/test_scenes_tab.py`, `tests/test_main_window_scenes.py`.
+- Changed: `show/player.py` (`render_look`, used by `frame`), `show/__init__.py`, `gui/dmx_tester.py` (the fourth
+  tab), `gui/main_window.py` (book in, `book_edited` out), `app.py` (`save_scenes`), README, `docs/fixtures.md` §9.
 
 **Change:**
-- A scene list.
-- **Capture:**
-  - it takes the Attributes tab's state for the chosen fixture (`AttributeTester.state()`), as the `*` state or as
-    that fixture's own;
-  - a layer showing a raw pattern is refused with "tag it in the Patterns tab first" (Q44).
-- Name with a suggestion, a fade, a Keep choice (whole look / keep untouched layers / keep everything unset), Save
-  (adds or replaces in place), Rename, Delete (asks first).
-- For `layers` and `everything`, capture takes only what you pick (layers, or keys), not the whole Attributes state.
-  The task's plan decides how.
-- **Try:** shows the scene on the laser through the override layer, like the other tabs. The override takes one
-  channel range today (`set_test_values(start, values)`), and a scene covers every fixture, so the task's plan
-  decides how: a dict form of the override, or one fixture at a time.
-- The tab emits `book_edited(SceneBook, str)`. `App.save_scenes` saves, logs and emits `fixtures_changed`; a failed
-  save shows in the tab.
+- A scene list (name, keep, fade, the cues that play it). Choosing one loads it into the form.
+- **Capture, then trim:**
+  - Capture takes the Attributes tab's state for its fixture (`AttributeTester.state()`: only what you touched), as
+    the `*` state or as that fixture's own, replacing that target's state in the scene;
+  - a layer showing a raw pattern is refused with "tag it in the Patterns tab first" (Q44);
+  - the scene's contents show as a tree (target → Layer A / Layer B / Whole fixture → key), and Remove drops a key, a
+    layer or a target. That is how a `layers` or `everything` scene gets only what you pick.
+- Name with a suggestion (`Scene <n>`), a fade, a Keep choice (whole look / keep untouched layers / keep everything
+  unset), New, Save (adds, or "Save changes" replaces in place; with a new name it renames, keeping its cues),
+  Delete (asks first). "Won't play here" lists what the patch can't use (`prepare_scene`).
+- **Try:** a toggle. On, the scene shows on the lasers through the override layer, as its cue would show it (over the
+  look playing, Q49; a cut). A scene covers every fixture, so it goes out as one span from the first usable channel
+  to the last, with unused channels between at 0 (no change to the override). Off, the tab clears the override and
+  the show plays.
+- The tab emits `book_edited(SceneBook, str)`. `App.save_scenes` saves, logs and calls `_fixtures_changed` (the
+  player gets the book; the tab gets it back); a failed save shows in the tab.
+
+**Acceptance:**
+- A look built in Attributes, captured, saved, is in `scenes.json` and plays from its cue.
+- Try shows exactly what the player would (`render_look` shared).
+- Every Task 15–18 test unchanged; golden files unchanged.
+
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1885); `ruff check .`; screenshots of the tab (plan
+§7.3); the regression table (plan §7.4).
 
 ---
 

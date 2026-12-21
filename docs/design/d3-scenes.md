@@ -49,6 +49,16 @@ Updated 20 Dec 2026 while planning Task 18 (`docs/plans/task-18-fades.md`):
 - **`set_rig` and `set_book` keep a running fade's timing,** so opening Settings mid-fade doesn't jump it.
 - **Dark cuts both ways,** the first scene after entering DMX mode included (Task 17's plan said it would fade in).
 
+Updated 20 Dec 2026 while planning Task 19 (`docs/plans/task-19-scenes-tab.md`):
+- **Try covers every fixture with one span,** from the first usable channel to the last, unused channels between at
+  0. The player never lights those either, so the override needs no dict form.
+- **Picking what a `keep` scene sets is "capture, then trim":** Capture takes the Attributes tab's touched state for
+  `*` or one fixture; Remove drops a key, a layer or a target from the scene.
+- **Try shows a scene as its cue would** (over the look playing, Q49, new) and is a cut; the tab and the player share
+  `render_look(rig, look)`.
+- **Rename is "Save changes" with a new name,** as in the Patterns tab; there's no Rename button.
+- **`App.save_scenes(book, change)`** saves, logs and calls `_fixtures_changed`; the tab never writes files.
+
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
 and the keyboard drive the laser directly in DMX mode.
@@ -162,8 +172,12 @@ blackout sends.
   next averaging window.
 
 **GUI:**
-- A Scenes tab in the tester window (Q43). It captures the Attributes tab's state as a scene, and renames, sets the
-  fade, deletes and tries scenes.
+- A Scenes tab in the tester window (Q43). It captures the Attributes tab's state as a scene (for `*` or one
+  fixture, replacing that target's state), trims it (Remove a key, a layer or a target), names it, sets its fade
+  and keep, saves (a new name renames), deletes (asks first) and tries scenes. It emits `book_edited(SceneBook,
+  str)`; `App.save_scenes` writes `scenes.json`.
+- Try: the scene over the look playing (Q49), rendered with `render_look`, sent as one override span; off, the tab
+  clears the override so the show plays.
 - A cue grid in the same tab: 4×4 mode cells with a dual toggle, and the 48 keys.
 - A Blackout button.
 - The tester's override layer still wins over a playing scene (testing a fixture while a show runs).
@@ -230,7 +244,8 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - `frame(t)` renders every tick of a fade, timed by `FrameTime.seconds`; `set_rig`/`set_book` keep its timing;
    - a new golden file `scenes_fade.json`.
 5. GUI, in two tasks:
-   - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19;
+   - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19.
+     Planned in `docs/plans/task-19-scenes-tab.md`;
    - the cue grid and the Blackout button, PLAN Task 20.
 6. README section; v0.7.0. PLAN Task 21.
 
@@ -261,3 +276,4 @@ source failures.
 | Q46 (new) | How is "dark" written in content, and what does a book you haven't saved hold? | `"blackout": true` in a state (the core event attribute), rendered as the fixture's channels at 0. The starter book is a "Blackout" scene on the quiet cue and SPACE, as SPACE is SoundSwitch's blackout look over MIDI | a reserved cue target instead of a scene; an empty starter book | Tasks 15, 16, 17 |
 | Q47 (new) | After a blackout, does a `keep` scene keep the look from before it? | No: dark is the look shown, so a `keep` scene after a blackout goes over the fixtures' defaults (on the Gruolin: power off unless it sets power) | blackout as a mute: `keep` scenes build on the look before the blackout | Task 16 |
 | Q48 (new) | What does a fade do with a key set on only one side (no default exists in attribute space)? | It switches at the start: a key only in the target is there at once, one only in the start goes to the fixture's default at once | bipolar keys fade to or from 0 (their centre or "none" in the core vocabulary) | Task 18 |
+| Q49 (new) | What does the Scenes tab's Try show a `keep` scene over? | The look the player shows now (`App.player.shown`); over the defaults when nothing plays | always over the defaults (an accent that doesn't set power tries dark) | Task 19 |

@@ -5,7 +5,19 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 18 (fades) is built, waiting for review.** Plan (committed as `d0f6a60`): `docs/plans/task-18-fades.md`.
+**Task 19 (the Scenes tab) is planned, not built.** Plan: `docs/plans/task-19-scenes-tab.md`. Expected suite: 1885
+(1843 + 42). Baseline at `4ac7d06`: 1843 passed (20 Dec 2026).
+- A fourth tester tab, Scenes: a scene list and a form (name with a suggestion, fade, keep), Capture from the
+  Attributes tab (for `*` or one fixture), then trim (Remove a key, a layer or a target), Save / Save changes (a new
+  name renames), Delete (asks first), and Try.
+- Try sends the scene as one override span over every usable fixture (gaps at 0), rendered as the player would
+  (`render_look`, new in `show/`, shared with `ScenePlayer.frame`). Off, the tab clears the override and the show
+  plays.
+- New Q49, built as an assumption: Try shows a `keep` scene over the look the player shows now.
+- `App.save_scenes(book, change)` saves, logs and refreshes the player and the tab. Mapping scenes to cues stays by
+  hand until Task 20's grid.
+
+**Task 18 (fades) is committed as `4ac7d06`.** Plan (committed as `d0f6a60`): `docs/plans/task-18-fades.md`.
 Suite: **1843 passed** (1816 + 27; the plan said 26 and 1842, but its table has 22 rows of pure tests, not 21: the
 plan is corrected).
 - A scene's `fade` plays: numbers (and numeric extras) move in a straight line on `FrameTime.seconds`; options,
