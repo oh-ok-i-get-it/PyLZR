@@ -143,6 +143,21 @@ def prepare_scene(rig: Rig, scene: Scene | None, shown: Look | None = None) -> P
     return Prepared(MappingProxyType(states), MappingProxyType(unsupported), tuple(notes))
 
 
+def render_look(rig: Rig, look: Look) -> dict[int, int]:
+    """{DMX channel: value} for every fixture in `look` on `rig`; a None
+    state is that fixture's footprint at 0 (dark). What the player sends
+    for a look, and what the Scenes tab's Try sends."""
+    values: dict[int, int] = {}
+    for name, state in look.items():
+        if state is None:
+            address = rig.patch.entry(name).address
+            values.update(dict.fromkeys(range(address, address + rig.renderer(name).footprint), 0))
+        else:
+            start, render = rig.render_fixture(name, state)
+            values.update((start + i, value) for i, value in enumerate(render.values))
+    return values
+
+
 def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -343,17 +358,9 @@ class ScenePlayer:
             elif t.seconds < fade.t0:              # the clock restarted (DMXOutput.start()): fade again from here
                 fade.start, fade.t0 = dict(self._displayed), t.seconds
             p = min(1.0, (t.seconds - fade.t0) / fade.seconds)
-        values: dict[int, int] = {}
-        displayed: dict[str, State | None] = {}
-        for name, target in self._prepared.states.items():
-            state = target if fade is None else blend(self._rig.renderer(name), fade.start.get(name), target, p)
-            displayed[name] = state
-            if state is None:
-                address = self._rig.patch.entry(name).address
-                values.update(dict.fromkeys(range(address, address + self._rig.renderer(name).footprint), 0))
-            else:
-                start, render = self._rig.render_fixture(name, state)
-                values.update((start + i, value) for i, value in enumerate(render.values))
+        displayed = {name: target if fade is None else blend(self._rig.renderer(name), fade.start.get(name), target, p)
+                     for name, target in self._prepared.states.items()}
+        values = render_look(self._rig, displayed)
         written = frozenset(values)
         values.update(dict.fromkeys(self._written - written, 0))
         # Only now: a render that raised tries again next frame (the fade's clock goes on)

@@ -244,8 +244,9 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - `frame(t)` renders every tick of a fade, timed by `FrameTime.seconds`; `set_rig`/`set_book` keep its timing;
    - a new golden file `scenes_fade.json`.
 5. GUI, in two tasks:
-   - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19.
-     Planned in `docs/plans/task-19-scenes-tab.md`;
+   - the Scenes tab (capture from `AttributeTester.state()`), PLAN Task 19. **Built** as planned in
+     `docs/plans/task-19-scenes-tab.md`: `gui/scenes_tab.py` (list, form, capture then trim, save/delete, Try),
+     `render_look` in `show/` (shared by Try and the player), `App.save_scenes`;
    - the cue grid and the Blackout button, PLAN Task 20.
 6. README section; v0.7.0. PLAN Task 21.
 

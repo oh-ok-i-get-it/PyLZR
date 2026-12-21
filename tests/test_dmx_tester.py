@@ -143,8 +143,8 @@ def fake(tester):
     return tab
 
 
-def test_channels_attributes_then_patterns(tester):
-    assert tester.tabs() == ['Channels', 'Attributes', 'Patterns'] and tester._current() is tester.channels
+def test_channels_attributes_patterns_then_scenes(tester):
+    assert tester.tabs() == ['Channels', 'Attributes', 'Patterns', 'Scenes'] and tester._current() is tester.channels
 
 
 def test_only_the_visible_tab_drives_the_output(tester, received, channels, fake):
@@ -183,7 +183,7 @@ def test_styled_window_keeps_the_page_as_it_was(styled_app):
     window = DMXTesterWindow()
     window.show()
     assert all(f'QTabBar::tab{state}' in style.stylesheet() for state in ('', ':hover', ':selected'))
-    assert window._tabs.tabBar().isVisible() and window.tabs() == ['Channels', 'Attributes', 'Patterns']
+    assert window._tabs.tabBar().isVisible() and window.tabs() == ['Channels', 'Attributes', 'Patterns', 'Scenes']
     assert min(slider.height() for slider in window.channels._sliders) >= 140   # the faders keep their length
     window.close()
     window.deleteLater()

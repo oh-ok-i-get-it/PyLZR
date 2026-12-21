@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from PyQt5.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 from PyQt5.QtCore import Qt, pyqtSignal
 
@@ -5,6 +7,7 @@ from . import style
 from .attribute_tester import AttributeTester
 from .channel_tester import ChannelTester
 from .pattern_library import PatternLibraryTab
+from .scenes_tab import ScenesTab
 
 TAB_GAP    = 10   # between the tab bar's line and the page
 TAB_HEIGHT = 36   # what the tab bar adds to the window (its height + the gap under it)
@@ -17,7 +20,11 @@ class DMXTesterWindow(QWidget):
     Attributes (a patched fixture through its binding, `attributes`; give it
     the patch with attributes.set_rig()) and Patterns (browse and tag a
     patched fixture's patterns, `patterns`; give it the patch with
-    patterns.set_rig() and save what it emits).
+    patterns.set_rig() and save what it emits) and Scenes (make scenes from
+    the Attributes tab's looks and try them, `scenes`; give it the patch and
+    the book with scenes.set_rig() and scenes.set_book(), and save what it
+    emits). `look_playing` gives the Scenes tab the look the show plays, for
+    trying a keep scene over it.
 
     Knows nothing about DMX output: it only reports what the visible tab
     shows. Each tab has a channels_changed(int, list) signal, resend() and
@@ -36,7 +43,7 @@ class DMXTesterWindow(QWidget):
     channels_changed = pyqtSignal(int, list)
     closed           = pyqtSignal()
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, look_playing: Callable[[], dict] = lambda: {}):
         super().__init__(parent, Qt.Tool)
         self.setObjectName('DMXTester')
         self.setWindowTitle('DMX Channel Tester')
@@ -56,6 +63,8 @@ class DMXTesterWindow(QWidget):
         self._add_tab(self.attributes, 'Attributes')
         self.patterns = PatternLibraryTab()
         self._add_tab(self.patterns, 'Patterns')
+        self.scenes = ScenesTab(self.attributes, look_playing)
+        self._add_tab(self.scenes, 'Scenes')
 
         self.resize(self.channels.sizeHint().width() + 24, HEIGHT)
 

@@ -8,7 +8,7 @@ from PyQt5.QtGui import QDesktopServices
 
 from ..core import WINDOW_W, WINDOW_H
 from ..core.app_logger import LOGGER_NAME, Tone, get_logger
-from ..fixtures import Binding, Rig, Vocabulary
+from ..fixtures import Binding, Rig, SceneBook, Vocabulary
 from .                import style, theme
 from .spectrum_widget import SpectrumWidget
 from .control_panel   import ControlPanel
@@ -42,7 +42,8 @@ class MainWindow(QWidget):
 
     Settings → DMX shows the fixture library (re-read each time Settings
     opens); the patch is saved on every edit, and tags made in the tester's
-    Patterns tab are saved to your copy of the fixture type's binding.
+    Patterns tab are saved to your copy of the fixture type's binding, and
+    scenes made in its Scenes tab to scenes.json.
     """
 
     def __init__(self, app: 'App'):
@@ -240,12 +241,19 @@ class MainWindow(QWidget):
         vocabulary = self.app.library.vocabulary
         self._dmx_tester.attributes.set_rig(rig, vocabulary)
         self._dmx_tester.patterns.set_rig(rig, vocabulary)
+        self._dmx_tester.scenes.set_rig(rig)
+        self._dmx_tester.scenes.set_book(self.app.library.scenes)
 
     def _on_binding_edited(self, binding: Binding, change: str):
         self._show_save_problem(self.app.save_binding(binding, change))
 
     def _on_vocabulary_edited(self, vocabulary: Vocabulary, category: str):
         self._show_save_problem(self.app.save_vocabulary(vocabulary, category))
+
+    def _on_book_edited(self, book: SceneBook, change: str):
+        reason = self.app.save_scenes(book, change)
+        if reason is not None and self._dmx_tester is not None:
+            self._dmx_tester.scenes.show_problem(f"Couldn't save: {reason}")
 
     def _show_save_problem(self, reason: str | None):
         if reason is not None and self._dmx_tester is not None:
@@ -265,11 +273,12 @@ class MainWindow(QWidget):
 
     def _open_dmx_tester(self):
         if self._dmx_tester is None:
-            tester = DMXTesterWindow(self)
+            tester = DMXTesterWindow(self, look_playing=lambda: self.app.player.shown)
             tester.channels_changed.connect(self.app.set_test_values)
             tester.closed.connect(self.app.clear_test_values)
             tester.patterns.binding_edited.connect(self._on_binding_edited)
             tester.patterns.vocabulary_edited.connect(self._on_vocabulary_edited)
+            tester.scenes.book_edited.connect(self._on_book_edited)
             self._dmx_tester = tester
             self._set_tester_rig(self.app.rig)
         self._dmx_tester.show()

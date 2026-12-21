@@ -267,15 +267,15 @@ QSlider::sub-page:disabled, QSlider::add-page:vertical:disabled, QSlider::handle
     background: {t.DISABLED};
 }}
 
-QLineEdit, QSpinBox, QComboBox {{
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     background: {t.RAISED}; color: {t.TEXT};
     border: 1px solid {t.BORDER_STRONG}; border-radius: {t.RADIUS}px; padding: 2px 6px;
     selection-background-color: {t.ACCENT}; selection-color: {t.BG};
 }}
-QLineEdit, QSpinBox {{ font-family: "{t.MONO_FONT}"; }}
-QLineEdit:hover, QSpinBox:hover, QComboBox:hover,
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{ border-color: {t.ACCENT}; }}
-QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {t.DISABLED}; border-color: {t.BORDER}; }}
+QLineEdit, QSpinBox, QDoubleSpinBox {{ font-family: "{t.MONO_FONT}"; }}
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover,
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border-color: {t.ACCENT}; }}
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled {{ color: {t.DISABLED}; border-color: {t.BORDER}; }}
 QComboBox {{ padding: 3px 22px 3px 8px; }}
 QComboBox::drop-down {{
     subcontrol-origin: padding; subcontrol-position: center right; width: 20px; border: none;

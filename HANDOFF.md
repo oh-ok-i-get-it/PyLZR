@@ -5,8 +5,8 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 19 (the Scenes tab) is planned, not built.** Plan: `docs/plans/task-19-scenes-tab.md`. Expected suite: 1885
-(1843 + 42). Baseline at `4ac7d06`: 1843 passed (20 Dec 2026).
+**Task 19 (the Scenes tab) is built, waiting for review.** Plan (committed as `50c9acb`):
+`docs/plans/task-19-scenes-tab.md`. Suite: **1885 passed** (1843 + 42, as planned).
 - A fourth tester tab, Scenes: a scene list and a form (name with a suggestion, fade, keep), Capture from the
   Attributes tab (for `*` or one fixture), then trim (Remove a key, a layer or a target), Save / Save changes (a new
   name renames), Delete (asks first), and Try.
@@ -16,6 +16,26 @@ Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D
 - New Q49, built as an assumption: Try shows a `keep` scene over the look the player shows now.
 - `App.save_scenes(book, change)` saves, logs and refreshes the player and the tab. Mapping scenes to cues stays by
   hand until Task 20's grid.
+
+Results (Task 19):
+- `pytest -q`: 1885 passed, three runs in a row (80.7 s, 81.2 s, 69.6 s: the machine was busy all session, every
+  test about three times slower than usual, none slow on its own), with `PYTHONDONTWRITEBYTECODE=1`. `ruff check .`:
+  clean. `tests/golden/` unchanged.
+- **A flaky Task 18 test, found here and fixed:** one early run failed once and then passed eight times. Stressing
+  the suspect, `test_a_fade_stays_inside_the_source_budget` (real clock, worst frame against the 10 ms budget),
+  gave 19 failures in 300 on the busy machine: a pause by the OS lands on one frame. It now times each pull itself
+  and checks the median against a tenth of the budget: 0 failures in 300, and it still fails when the player sleeps
+  2 ms a frame.
+- **Beyond the plan:** `style.py` gives `QDoubleSpinBox` the input style (`QSpinBox` rules didn't reach it). The
+  tab's list is a fixed 104 px (about four scenes; it scrolls) and the contents tree takes the room left, so the
+  whole form shows at the window's 660 px; the screenshots (plan §7.3) showed the buttons below the fold before.
+- Tests made stronger by the regression table: #14 also removes a three-key layer (the one-key layers couldn't tell
+  "drop the first key" from "drop the layer"); #9's first capture has a colour the last lacks (so a merge shows);
+  #36 also pins dark fixtures to an all-0 footprint (the player uses `render_look`, so comparing the two alone proves
+  nothing).
+- Regression table (plan §7.4, `scratchpad/regress19.py`): all 14 rows caught after the #14 fix. Every file was
+  restored byte for byte (`git diff --stat` identical before and after) and its `__pycache__` cleared.
+- **Hardware check (plan §7.5, with Tasks 17–18's): not run yet.** Nothing here drove a real laser, node or MIDI port.
 
 **Task 18 (fades) is committed as `4ac7d06`.** Plan (committed as `d0f6a60`): `docs/plans/task-18-fades.md`.
 Suite: **1843 passed** (1816 + 27; the plan said 26 and 1842, but its table has 22 rows of pure tests, not 21: the

@@ -9,6 +9,8 @@ To regenerate the golden file (on purpose, and say so in the commit):
 
 import json
 import os
+import statistics
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from player_rigs import (
 from pylzr.core.clock import FrameClock, FrameTime
 from pylzr.core.cues import KeyCue
 from pylzr.dmx import DMXOutput
+from pylzr.dmx.dmx_output import SOURCE_BUDGET_MS
 from pylzr.fixtures import AttrKey, Rig, Scene, SceneBook, parse_cue_key
 from pylzr.fixtures.jsonio import dumps
 from pylzr.show import ScenePlayer, blend, prepare_scene
@@ -354,22 +357,32 @@ def test_a_fade_through_dmx_output(qapp):
 
 
 def test_a_fade_stays_inside_the_source_budget(qapp):
+    """Each pull timed with the real clock. The median, with a tenfold
+    margin: a busy machine's pauses land on single frames and are no cost of
+    the player's (the worst frame made this test fail 19 times in 300 under
+    load, Task 19)."""
     slow = replace(GLIDE, name='Slow glide', fade=60.0)
     output = DMXOutput(socket_factory=FakeSocket)                           # the real clock
-    overruns = []
-    output.frame_overrun.connect(lambda *args: overruns.append(args))
+    player = ScenePlayer(TWO, SceneBook((RED_SCAN, slow), {'K30': 'Slow glide', 'K31': 'Red scan'}))
+    pulls: list[float] = []
+
+    def timed(t):
+        start = time.perf_counter()
+        values = player.frame(t)
+        pulls.append(time.perf_counter() - start)
+        return values
     try:
-        player = ScenePlayer(TWO, SceneBook((RED_SCAN, slow), {'K30': 'Slow glide', 'K31': 'Red scan'}))
-        output.set_frame_source(player.frame)
+        output.set_frame_source(timed)
         output.set_cue_handler(player.on_cue)
         output.start()
         output.send(KeyCue(31))
         output._tick()
         output.send(KeyCue(30))
+        del pulls[:]
         for _ in range(80):
             output._tick()
-        assert player.fading
-        assert overruns == [(0,)]                                           # only start()'s
+        assert player.fading and len(pulls) == 80
+        assert statistics.median(pulls) * 1000 < SOURCE_BUDGET_MS / 10
     finally:
         output.close()
 

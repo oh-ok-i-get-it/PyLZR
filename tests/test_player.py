@@ -10,14 +10,14 @@ import pytest
 from fakes.udp import FakeSocket
 from helpers import FakeClock, dmx_packets
 from player_rigs import (
-    ACCENT, BOOK, CALM, EL400, GRUOLIN, L_ONLY, MIXED, PORTABLE, RED, STROBE, TWO, WHITE, keys, rig, zeros,
+    ACCENT, BLACKOUT, BOOK, CALM, EL400, GRUOLIN, L_ONLY, MIXED, PORTABLE, RED, STROBE, TWO, WHITE, keys, rig, zeros,
 )
 from pylzr.core.app_logger import Tone
 from pylzr.core.clock import FrameClock, FrameTime
 from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.dmx import DMXOutput
 from pylzr.fixtures import AttrKey, Rig, Scene, SceneBook
-from pylzr.show import ScenePlayer, prepare_scene
+from pylzr.show import ScenePlayer, prepare_scene, render_look
 
 T = FrameTime(0.0, 0, 0.0)       # a cut doesn't depend on the time
 NAMES = ('Laser L', 'Laser R')
@@ -454,6 +454,17 @@ def test_a_new_rig_keeps_the_look_by_fixture_name():
     assert dict(player.shown['Laser N']) == ACCENT.state_for('Laser N')
     frame = player.frame(T)
     assert frame[101] == 255 and frame[201] == 0                           # Laser R kept power on; Laser N had none
+
+
+def test_render_look_is_what_the_player_sends():
+    for r in (TWO, MIXED):
+        for scene in (RED, BLACKOUT, PORTABLE):
+            player = ScenePlayer(r, BOOK)
+            player.go(scene)
+            assert render_look(r, prepare_scene(r, scene).states) == player.frame(T), scene.name
+        dark = render_look(r, prepare_scene(r, BLACKOUT).states)
+        assert dark == zeros(1, 36 + r.renderer('Laser R').footprint)          # every fixture's footprint at 0
+    assert render_look(TWO, {}) == {}
 
 
 # ── With DMXOutput ───────────────────────────────────────────────────────

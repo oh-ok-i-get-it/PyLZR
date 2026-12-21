@@ -239,7 +239,7 @@ Green means the node itself is answering; it doesn't check the cable from the no
 
 ### The tester
 
-With Control Mode on DMX, **Channel tester…** opens a window with three tabs: **Channels** (raw DMX values, below), and **Attributes** and **Patterns**, which work through your patched lasers (see [Fixtures and patterns](#fixtures-and-patterns)). Only the tab in front sends.
+With Control Mode on DMX, **Channel tester…** opens a window with four tabs: **Channels** (raw DMX values, below), and **Attributes**, **Patterns** and **Scenes**, which work through your patched lasers (see [Fixtures and patterns](#fixtures-and-patterns)). Only the tab in front sends (Scenes only while **Try** is on).
 
 **Channels** has a slider (and a box to type an exact value, 0–255) for each DMX channel. Choose the **start channel** and how many **channels** to show (up to 32). Values go out **live**: use it to find out what each of your fixture's channels does, e.g. which value ranges select which colour or pattern.
 
@@ -252,13 +252,13 @@ With Control Mode on DMX, **Channel tester…** opens a window with three tabs: 
 
 In DMX mode, Sound Mode and the keyboard play **scenes**: named looks kept in `scenes.json`, in your [fixtures folder](#your-fixtures-folder). Each cue (Sound Mode's LOW/HIGH pair, or a key) plays the scene mapped to it, on every patched laser; a cue with no scene leaves the look as it is. The console shows each change, e.g. `Scene: Red tunnel (L2H0)`.
 
-- Until the Scenes tab comes (a later version), write `scenes.json` by hand: the format and an example are in [docs/fixtures.md §9](docs/fixtures.md). PyLZR reads it at start and each time you open Settings (⚙), so the scene playing shows your edit as soon as you open Settings.
+- Make scenes in the tester's [Scenes tab](#make-scenes-the-scenes-tab), or write `scenes.json` by hand: the format and an example are in [docs/fixtures.md §9](docs/fixtures.md). Until the cue grid comes (a later version), map scenes to cues by hand in `scenes.json`. PyLZR reads it at start and each time you open Settings (⚙), so the scene playing shows your edit as soon as you open Settings; a scene saved in the Scenes tab shows at once.
 - Without a `scenes.json`, PyLZR uses one scene, **Blackout**, on the quiet cue and SPACE. Your file replaces it, so map those cues yourself.
 - If the audio input stops (unplugged, or its driver stopped) while Sound Mode is on, Sound Mode sends its quiet cue (LOW 0 / HIGH 0), so the quiet cue's scene plays: dark by default, or a calm look if you map one.
 - Entering DMX mode starts dark; with Sound Mode on, the current cue's scene plays straight away. Leaving DMX mode blacks out, as before.
 - A scene's `fade` (seconds) glides its numbers (size, position, speeds) from the look on the laser; patterns, colours and power switch at the start. See [docs/fixtures.md §9](docs/fixtures.md).
 - The keyboard plays scenes only while Sound Mode is off, as in MIDI mode.
-- The tester's values win over the scene while it's open; closing it brings the scene back.
+- The tester's values win over the scene while a tab other than Scenes is in front (or Scenes with **Try** on); closing it brings the scene back.
 
 > ⚠️ **Laser safety:** a scene lights the lasers the moment its cue comes. Aim them safely before you switch to DMX mode with Sound Mode on.
 
@@ -318,7 +318,19 @@ Browsing on to an untagged pattern keeps the category and ratings in the form, s
 
 Tags belong to the fixture *type*: every Gruolin you patch shares them. They're saved as your own copy of the binding, which PyLZR updates never overwrite.
 
-> ⚠️ **Laser safety:** both tabs send the moment you change something. Aim the laser safely (never at people or reflective surfaces) before you start.
+### Make scenes: the Scenes tab
+
+A scene is a look for every patched laser, played by a cue (see [Scenes](#scenes)). **Channel tester…** → **Scenes**:
+
+1. Build the look in **Attributes** (only what you touch there goes into the scene). A pattern must be chosen **By category** or **By name**: tag it in **Patterns** first.
+2. In **Scenes**, click **New**, then **Capture**, **for every fixture** (one look on every laser) or **for this fixture only** (that laser's own settings, which win over every fixture's). Capture again from another laser to give it its own.
+3. The contents show what the scene sets, by fixture and layer. Select a setting, a layer or a fixture and click **Remove** to take it out.
+4. Choose what happens to what the scene doesn't set (**Keep**): **Whole look** (the laser's defaults), **Keep untouched layers**, or **Keep everything unset** (a change on top of the look playing, e.g. "all white").
+5. Give it a **Name** (or take the suggestion) and a **Fade** (seconds; **cut** is 0), and **Save**. Choose a scene in the list to change it, then **Save changes** (a new name renames it and keeps its cues), or **Delete** it (you're asked first; its cues then play nothing).
+
+**Try** shows the scene on the lasers as its cue would, over the look playing (a cut; fades play from cues). With Try off, the tab sends nothing and the show plays. **Won't play here** lists what your patch can't use.
+
+> ⚠️ **Laser safety:** these tabs send the moment you change something (Scenes while Try is on). Aim the laser safely (never at people or reflective surfaces) before you start.
 
 ### Your fixtures folder
 

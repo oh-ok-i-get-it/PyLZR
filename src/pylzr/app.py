@@ -12,8 +12,8 @@ from .core.output_switch import OutputSwitch
 from .core.safety import EmergencyStop
 from .dmx import DMXOutput, NodeDiscovery, PortAddress, node_choices
 from .engine import AudioEngine
-from .fixtures import Binding, FixtureLibrary, Patch, Vocabulary
-from .fixtures.library import VOCABULARY_FILE
+from .fixtures import Binding, FixtureLibrary, Patch, SceneBook, Vocabulary
+from .fixtures.library import SCENES_FILE, VOCABULARY_FILE
 from .gui.settings_store import DEFAULTS, SettingsStore
 from .midi import BLACKOUT_NOTE, KeyboardMapper, MIDIOutput
 from .show import ScenePlayer
@@ -400,10 +400,23 @@ class App(QObject):
         self._fixtures_changed()
         return None
 
+    def save_scenes(self, book: SceneBook, change: str) -> str | None:
+        """The Scenes tab edited the book: save scenes.json, then give the
+        player and the view the new book. Returns the reason if it couldn't
+        be saved (logged; the old book stays)."""
+        path = self.library.folder / SCENES_FILE
+        try:
+            self.library.save_scenes(book)
+        except (OSError, RuntimeError) as e:
+            return self._save_failed(path, e, 'Scenes')
+        log.info(f'Scenes: {change}, saved to {path}')
+        self._fixtures_changed()
+        return None
+
     @staticmethod
-    def _save_failed(path, error: Exception) -> str:
+    def _save_failed(path, error: Exception, what: str = 'Patterns') -> str:
         reason = (error.strerror or str(error)) if isinstance(error, OSError) else str(error)
-        log.error(f"Patterns: couldn't save {path} ({reason})")
+        log.error(f"{what}: couldn't save {path} ({reason})")
         return reason
 
     # ------------------------------------------------------------------

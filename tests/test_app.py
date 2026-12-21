@@ -20,7 +20,7 @@ from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.core.safety import EmergencyStop
 from pylzr.dmx import PortAddress
 from pylzr.dmx.dmx_output import BLACKOUT_REPEATS
-from pylzr.fixtures import Patch, PatchEntry, Scene, read_patch, write_scenes
+from pylzr.fixtures import Patch, PatchEntry, Scene, read_patch, read_scenes, write_scenes
 from pylzr.fixtures.scenes import STARTER
 from pylzr.gui.settings_store import DEFAULTS, SettingsStore
 
@@ -215,6 +215,34 @@ def test_a_failed_save_is_logged_and_still_announced(make_app, monkeypatch, capl
     assert "Fixtures: couldn't save" in caplog.text and changed == [()]
     assert reason == 'Permission denied'
     assert "Patterns: couldn't save" in caplog.text
+
+
+def test_save_scenes_writes_logs_and_refreshes(make_app, caplog):
+    app = make_app()
+    app.start()
+    changed = capture(app.fixtures_changed)
+    book = STARTER.with_scene(LIT)
+    with caplog.at_level(logging.INFO, logger='pylzr'):
+        assert app.save_scenes(book, 'added "Lit"') is None
+    assert read_scenes(app.library.folder / 'scenes.json') == book
+    assert app.library.scenes is book and app.player.book is book
+    assert changed == [()]
+    assert f'Scenes: added "Lit", saved to {app.library.folder / "scenes.json"}' in caplog.text
+
+
+def test_save_scenes_returns_the_reason_when_it_fails(make_app, monkeypatch, caplog):
+    app = make_app()
+    app.start()
+    changed = capture(app.fixtures_changed)
+
+    def refuse(*_):
+        raise PermissionError(13, 'Permission denied')
+    monkeypatch.setattr(app.library, 'save_scenes', refuse)
+    with caplog.at_level(logging.ERROR, logger='pylzr'):
+        reason = app.save_scenes(STARTER.with_scene(LIT), 'added "Lit"')
+    assert reason == 'Permission denied'
+    assert "Scenes: couldn't save" in caplog.text
+    assert app.library.scenes == STARTER and app.player.book == STARTER and changed == []
 
 
 def test_fixture_problems_are_logged_once(make_app, caplog):

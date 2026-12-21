@@ -238,7 +238,7 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ---
 
-## Task 19 — The Scenes tab (D3 step 5, part 1) [careful]
+## Task 19 — The Scenes tab (D3 step 5, part 1) [careful] — DONE (1885 tests)
 
 - Design: `docs/design/d3-scenes.md` (GUI).
 - In-depth plan: `docs/plans/task-19-scenes-tab.md`.
