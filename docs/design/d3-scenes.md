@@ -59,6 +59,15 @@ Updated 20 Dec 2026 while planning Task 19 (`docs/plans/task-19-scenes-tab.md`):
 - **Rename is "Save changes" with a new name,** as in the Patterns tab; there's no Rename button.
 - **`App.save_scenes(book, change)`** saves, logs and calls `_fixtures_changed`; the tab never writes files.
 
+Updated 20 Dec 2026 while planning Task 20 (`docs/plans/task-20-cue-grid.md`):
+- **The cue grid gets its own tester tab, Cues** (Q43 refined): the Scenes tab is full at 660 px, and a tab that
+  never overrides the output is where you watch the show while you map it.
+- **Each cell saves at once,** through `App.save_scenes` (the grid is the file's `cues`, edited in place).
+- **The player keeps the cue that started the scene** (`ScenePlayer.cue`), and `App` emits
+  `scene_changed(cue_key, scene_name)` when that pair changes; `App` wraps the cue handler to do it.
+- **Blackout is dark until the next cue** (Q50, new): a button in the Cues tab, `App.scene_blackout()`.
+- **Key names are public** (`midi/key_map.KEY_NAMES`), so the grid labels its keys from the keyboard's own table.
+
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
 and the keyboard drive the laser directly in DMX mode.
@@ -178,8 +187,10 @@ blackout sends.
   str)`; `App.save_scenes` writes `scenes.json`.
 - Try: the scene over the look playing (Q49), rendered with `render_look`, sent as one override span; off, the tab
   clears the override so the show plays.
-- A cue grid in the same tab: 4×4 mode cells with a dual toggle, and the 48 keys.
-- A Blackout button.
+- A Cues tab in the tester window (Q43): 4×4 mode cells with a Dual toggle, and the 48 keys, each a dropdown saved
+  at once. A dual cell with none shows its plain cell's scene greyed (Q41); keep scenes and the quiet cell (Q45) are
+  marked; the playing cue's cell is highlighted live (`App.scene_changed`).
+- A Blackout button in the Cues tab: dark until the next cue (Q50).
 - The tester's override layer still wins over a playing scene (testing a fixture while a show runs).
 
 ## Threading / timing
@@ -247,7 +258,7 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - the Scenes tab (capture from `AttributeTester.state()`), PLAN Task 19. **Built** as planned in
      `docs/plans/task-19-scenes-tab.md`: `gui/scenes_tab.py` (list, form, capture then trim, save/delete, Try),
      `render_look` in `show/` (shared by Try and the player), `App.save_scenes`;
-   - the cue grid and the Blackout button, PLAN Task 20.
+   - the cue grid and the Blackout button, PLAN Task 20. Planned in `docs/plans/task-20-cue-grid.md`.
 6. README section; v0.7.0. PLAN Task 21.
 
 ## Tests
@@ -271,10 +282,11 @@ source failures.
 | Q40 (was Q1) | Fades in D3, or cut-only first and fades with D4? (Fades are where the frame clock earns its keep.) | In D3, as their own task after cut playback works | fades with D4 (drop Task 18) | Task 18 |
 | Q41 (was Q2) | Cue grid scope: only the 16 mode cells + dual, or also the 48 keyboard keys? (Cue Q29.) | All 79 cues can have scenes. A dual cue with no scene of its own plays its plain cue's, so 16 cells cover sound mode | only mode cues; or dual always separate | Tasks 15, 20 |
 | Q42 (was Q3) | Per-layer scenes: is a scene always both layers, or can it leave a layer untouched (today "unset" means the fixture's default, and for `pattern` it means dark)? | **Decided 17 Dec 2026: both, per scene.** `keep`: `nothing` (default; unset is the fixture's default), `layers` (layers the scene doesn't touch and whole-fixture settings it doesn't set keep what they show), `everything` (every unset key keeps). Merged over the look shown when the scene starts | — | Tasks 16, 18, 19, 20 |
-| Q43 (was Q4) | Where scenes are edited: a tab in the tester window (reuses the Attributes grid) or a new window? And the cue grid: Settings → DMX or the tester? | Both in a Scenes tab in the tester window | a new window; the grid in Settings → DMX | Tasks 19, 20 |
+| Q43 (was Q4) | Where scenes are edited: a tab in the tester window (reuses the Attributes grid) or a new window? And the cue grid: Settings → DMX or the tester? | Two tabs in the tester window: Scenes, and Cues for the grid (Task 20: the Scenes tab is full) | a new window; the grid in Settings → DMX, or under the Scenes form | Tasks 19, 20 |
 | Q44 (was Q5) | Should a scene remember raw (untagged) patterns, or only tagged requests? Raw ties a scene to one laser. | Only requests (content speaks only attributes); capture asks you to tag a raw pattern first | raw values per scene | Tasks 15, 19 |
 | Q45 (was Q6) | What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet scene (the LOW 0 / HIGH 0 cue's scene, which D2.5 Task 6's quiet cue reaches through the cue→scene map unchanged), or black out? An unattended show with a dead microphone is the case it is for (`safety-phase.md` Q15). | **Decided 20 Dec 2026: the quiet cue's scene**, through the cue map, with no new code; with no quiet scene the look holds. With Q46's starter book that is a blackout | — | Task 17 |
 | Q46 (new) | How is "dark" written in content, and what does a book you haven't saved hold? | `"blackout": true` in a state (the core event attribute), rendered as the fixture's channels at 0. The starter book is a "Blackout" scene on the quiet cue and SPACE, as SPACE is SoundSwitch's blackout look over MIDI | a reserved cue target instead of a scene; an empty starter book | Tasks 15, 16, 17 |
 | Q47 (new) | After a blackout, does a `keep` scene keep the look from before it? | No: dark is the look shown, so a `keep` scene after a blackout goes over the fixtures' defaults (on the Gruolin: power off unless it sets power) | blackout as a mute: `keep` scenes build on the look before the blackout | Task 16 |
 | Q48 (new) | What does a fade do with a key set on only one side (no default exists in attribute space)? | It switches at the start: a key only in the target is there at once, one only in the start goes to the fixture's default at once | bipolar keys fade to or from 0 (their centre or "none" in the core vocabulary) | Task 18 |
 | Q49 (new) | What does the Scenes tab's Try show a `keep` scene over? | The look the player shows now (`App.player.shown`); over the defaults when nothing plays | always over the defaults (an accent that doesn't set power tries dark) | Task 19 |
+| Q50 (new) | Blackout: where, and for how long? | A button in the tester's Cues tab, dark until the next cue (`player.blackout()`) | latched until released; a button in the main window | Task 20 |

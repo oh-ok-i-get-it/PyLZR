@@ -5,7 +5,17 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 19 (the Scenes tab) is built, waiting for review.** Plan (committed as `50c9acb`):
+**Task 20 (the cue grid and blackout) is planned, not built.** Plan: `docs/plans/task-20-cue-grid.md`. Expected
+suite: 1913 (1885 + 28). Baseline at `886a701`: 1885 passed (20 Dec 2026).
+- A fifth tester tab, **Cues** (Q43 refined: the Scenes tab is full): the 4×4 sound-mode cells with a Dual toggle and
+  the 48 keys, each a dropdown saved at once through `App.save_scenes`. Dual cells with none show their plain
+  cell's scene greyed (Q41); keep scenes and the quiet cell (Q45) are marked.
+- Live: `ScenePlayer.cue` (the cue that started the scene) and `App.scene_changed(cue_key, scene_name)`; the
+  playing cell is highlighted (a dual cue in both views), and the Scenes list bolds the playing scene.
+- New Q50, built as an assumption: a Blackout button in the Cues tab, dark until the next cue.
+- `midi/key_map.KEY_NAMES` labels the keys.
+
+**Task 19 (the Scenes tab) is committed as `886a701`.** Plan (committed as `50c9acb`):
 `docs/plans/task-19-scenes-tab.md`. Suite: **1885 passed** (1843 + 42, as planned).
 - A fourth tester tab, Scenes: a scene list and a form (name with a suggestion, fade, keep), Capture from the
   Attributes tab (for `*` or one fixture), then trim (Remove a key, a layer or a target), Save / Save changes (a new

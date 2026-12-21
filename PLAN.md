@@ -32,7 +32,7 @@ reversible option and marked `# ASSUMPTION(Q<n>)`. The table is in the design no
 
 Every task ends with:
 - `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
-  Task 17, 1843 after Task 18, 1885 after Task 19. Later tasks give theirs in their plans.
+  Task 17, 1843 after Task 18, 1885 after Task 19, 1913 after Task 20. Later tasks give theirs in their plans.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -281,13 +281,36 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ## Task 20 — The cue grid and blackout (D3 step 5, part 2) [careful]
 
+- Design: `docs/design/d3-scenes.md` (GUI).
+- In-depth plan: `docs/plans/task-20-cue-grid.md`.
+- Q43 refined: the grid gets a tester tab of its own, **Cues**, after Scenes (the Scenes tab is full at 660 px, and a
+  tab that never overrides is where you watch the show).
+- Q50 is new, built as an assumption: Blackout is a button in the Cues tab, dark until the next cue.
+
+**Files:**
+- New: `gui/cues_tab.py`, `tests/test_cues_tab.py`.
+- Changed: `show/player.py` (`cue`), `app.py` (`scene_changed`, `playing()`, `scene_blackout()`, its own cue
+  handler), `midi/key_map.py` (`KEY_NAMES`), `gui/scenes_tab.py` (`show_playing`), `gui/dmx_tester.py` (the fifth
+  tab), `gui/main_window.py`, `gui/style.py` (cell marks), README, `docs/fixtures.md` §9.
+
 **Change:**
-- In the Scenes tab, a cue grid: the 4×4 mode cells (LOW × HIGH) with a dual toggle, and the 48 keys. Each cell picks
-  a scene or none. A dual cell with none shows its plain cell's scene greyed (Q41). Cells playing a `keep` scene are
-  marked, so changes on top stand out from whole looks.
-- The quiet cell is marked "also plays on an audio stall" (Q45).
-- The playing cue and scene are highlighted live (a `scene_changed` signal from `App`).
-- A **Blackout** button (`App.scene_blackout()` → `player.blackout()`), active in DMX mode.
+- A Cues tab: the 4×4 sound-mode cells (LOW × HIGH) with a **Dual** toggle, and the 48 keys, each a dropdown picking a
+  scene or none, saved at once (`book_edited` → `App.save_scenes`).
+  - A dual cell with none shows its plain cell's scene greyed (Q41).
+  - Cells playing a `keep` scene are marked, so changes on top stand out from whole looks.
+  - The quiet cell is marked "also plays on an audio stall" (Q45), and has no dual variant.
+- The playing cue and scene are highlighted live: `ScenePlayer.cue` (the cue that started the scene), and `App`
+  emits `scene_changed(cue_key, scene_name)` when the pair changes (cues, blackout, leaving DMX). A dual cue
+  highlights its LOW × HIGH cell in both views. The Scenes list bolds the playing scene.
+- A **Blackout** button (`App.scene_blackout()` → `player.blackout()`), only in DMX mode: dark until the next cue.
+
+**Acceptance:**
+- A key mapped in the grid is in `scenes.json` and plays.
+- The grid follows sound mode live; Blackout darkens the show.
+- Every Task 15–19 test unchanged; golden files unchanged.
+
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1913); `ruff check .`; screenshots of the tab (plan
+§7.3); the regression table (plan §7.4).
 
 ---
 
