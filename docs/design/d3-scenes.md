@@ -41,6 +41,14 @@ Updated 20 Dec 2026 while planning Task 17 (`docs/plans/task-17-playback-in-the-
 - **Every way back to sending passes through leaving DMX mode** (the emergency stop asks for MIDI and back), so
   `player.blackout()` there also makes DMX resume dark after a stop.
 
+Updated 20 Dec 2026 while planning Task 18 (`docs/plans/task-18-fades.md`):
+- **A fade starts from the look on the laser** (`displayed`: the states of the last frame sent), not from `shown`,
+  which stays the target that keep modes merge over.
+- **A key on only one side of a fade switches at the start** (Q48, new): there's no default in attribute space.
+- **A `go()` to the scene playing, with the same target, doesn't restart its fade.**
+- **`set_rig` and `set_book` keep a running fade's timing,** so opening Settings mid-fade doesn't jump it.
+- **Dark cuts both ways,** the first scene after entering DMX mode included (Task 17's plan said it would fade in).
+
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
 and the keyboard drive the laser directly in DMX mode.
@@ -155,8 +163,9 @@ blackout sends.
 
 ## Threading / timing
 `on_cue` and `frame` run on the GUI thread today (the cue from `_on_spectrum`, the frame from `_tick`).
-- `go()` records the scene. The next `frame(t)` starts the change at `t`, storing `(from_state, to_state, t0, fade)`
-  per fixture. `from_state` is the attribute state being shown, so a cue mid-fade starts from where the fade is.
+- `go()` records the scene. The next `frame(t)` starts the change at `t`: the fade keeps its start look (`displayed`,
+  the states of the last frame sent, so a cue mid-fade starts from where the fade is), `t0` and its length; the
+  target is the prepared scene (`shown`).
 - `to_state` is the scene merged as its `keep` says, over the look the player shows (`shown`: the target of a running
   fade, not its mid-fade values). Kept keys are equal on both sides, so they don't move.
 - `frame(t)` renders each fixture once per tick while a fade runs (0.085 ms each, measured), then returns `None`
@@ -205,7 +214,8 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - leaving DMX mode calls `player.blackout()`; entering it calls `AudioEngine.resend_cue()` after `start()`;
    - `DMXOutput.send` logs "DMX isn't sending" for a cue while stopped;
    - the README's DMX Output section has a Scenes part.
-4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18.
+4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18. Planned in `docs/plans/task-18-fades.md`:
+   `blend`, `ScenePlayer.displayed` and `fading`, a new golden file `scenes_fade.json`.
 5. GUI, in two tasks:
    - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19;
    - the cue grid and the Blackout button, PLAN Task 20.
@@ -237,3 +247,4 @@ source failures.
 | Q45 (was Q6) | What does an audio stall do in DMX mode once scenes drive the laser: hold the current scene, play the quiet scene (the LOW 0 / HIGH 0 cue's scene, which D2.5 Task 6's quiet cue reaches through the cue→scene map unchanged), or black out? An unattended show with a dead microphone is the case it is for (`safety-phase.md` Q15). | **Decided 20 Dec 2026: the quiet cue's scene**, through the cue map, with no new code; with no quiet scene the look holds. With Q46's starter book that is a blackout | — | Task 17 |
 | Q46 (new) | How is "dark" written in content, and what does a book you haven't saved hold? | `"blackout": true` in a state (the core event attribute), rendered as the fixture's channels at 0. The starter book is a "Blackout" scene on the quiet cue and SPACE, as SPACE is SoundSwitch's blackout look over MIDI | a reserved cue target instead of a scene; an empty starter book | Tasks 15, 16, 17 |
 | Q47 (new) | After a blackout, does a `keep` scene keep the look from before it? | No: dark is the look shown, so a `keep` scene after a blackout goes over the fixtures' defaults (on the Gruolin: power off unless it sets power) | blackout as a mute: `keep` scenes build on the look before the blackout | Task 16 |
+| Q48 (new) | What does a fade do with a key set on only one side (no default exists in attribute space)? | It switches at the start: a key only in the target is there at once, one only in the start goes to the fixture's default at once | bipolar keys fade to or from 0 (their centre or "none" in the core vocabulary) | Task 18 |

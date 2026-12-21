@@ -370,8 +370,9 @@ Other decisions (design-note fixes, said in the commit), from section 1:
 - **DMX's debug line while not sending** names the reason (item 3).
 
 For the later tasks:
-- **Task 18 (fades):** entering DMX starts from dark (`blackout()`), so the first scene fades in from dark if it has a
-  fade. A stall's quiet scene fades too, as its `fade` says.
+- **Task 18 (fades):** entering DMX starts from dark (`blackout()`), so ~~the first scene fades in from dark if it has
+  a fade~~ the first scene cuts (corrected in Task 18's plan: dark cuts both ways). A stall's quiet scene fades from
+  the lit look, as its `fade` says.
 - **Task 19 (the Scenes tab):** saving goes through `library.save_scenes` and then `_fixtures_changed`, so the player
   gets the new book; "try" can call `app.player.go(scene)`.
 - **Task 20 (the cue grid and Blackout button):** the button calls `app.player.blackout()`, only in DMX mode.

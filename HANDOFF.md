@@ -5,9 +5,19 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 17 (playback in the app) is built, not committed; the hardware check is still to do (yours).** Plan
-(committed as `415c10d`): `docs/plans/task-17-playback-in-the-app.md`. Suite: **1816 passed** (1797 + 19, as planned).
-Baseline at `38944d1`: 1797 passed (20 Dec 2026).
+**Task 18 (fades) is planned, not built.** Plan: `docs/plans/task-18-fades.md`. Expected suite: 1842 (1816 + 26).
+Baseline at `a92b202`: 1816 passed (20 Dec 2026).
+- A scene's `fade` plays: numbers (and numeric extras) move in a straight line on `FrameTime.seconds`; options,
+  patterns, power and the rest switch at the start; dark cuts both ways. In attribute space, rendered every frame.
+- A fade starts from the look on the laser (new `ScenePlayer.displayed`, the states of the last frame sent), not from
+  `shown` (the target keep modes merge over).
+- New Q48, built as an assumption: a key on only one side of a fade switches at the start.
+- The scene playing doesn't restart its fade on a second `go()`; `set_rig`/`set_book` keep a running fade's timing.
+- Only `show/player.py`, its tests and the docs change; a new golden file `tests/golden/scenes_fade.json`.
+
+**Task 17 (playback in the app) is committed as `a92b202`.** Its hardware check (plan §7.6) isn't recorded here
+yet: please add what you saw (or run it with Task 18's, plan §7.6). Plan (committed as `415c10d`):
+`docs/plans/task-17-playback-in-the-app.md`. Suite: **1816 passed** (1797 + 19, as planned).
 - **Q45 decided (20 Dec 2026): an audio stall in DMX mode plays the quiet cue's scene**, through the cue map (no new
   code). With the starter book that is Blackout.
 - `App.player`, installed as DMX's frame source and cue handler, told about every fixture change.
@@ -502,8 +512,8 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 17, run the hardware check (plan §7.6) and note what you see here, then commit. Next: plan Task 18
-(fades).
+Review the Task 18 plan (`docs/plans/task-18-fades.md`), then build it. Task 17's hardware check is still to be
+recorded.
 Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);

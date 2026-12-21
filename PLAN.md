@@ -25,13 +25,14 @@ app working:
 | 20 | 5b | The cue grid and the blackout button | yes |
 | 21 | 6 | README, `docs/fixtures.md`, v0.7.0 | docs |
 
-Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6), Q46 is new (how
-"dark" is written), and so is Q47 (what a `keep` scene keeps after a blackout). Q42 is decided: `keep` per scene. Q45 is decided: a stall plays the quiet cue's scene. The others are built as the most
+Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6). New since: Q46 (how
+"dark" is written), Q47 (what a `keep` scene keeps after a blackout) and Q48 (a key on one side of a fade). Q42 is
+decided: `keep` per scene. Q45 is decided: a stall plays the quiet cue's scene. The others are built as the most
 reversible option and marked `# ASSUMPTION(Q<n>)`. The table is in the design note.
 
 Every task ends with:
 - `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
-  Task 17. Later tasks give theirs in their plans.
+  Task 17, 1842 after Task 18. Later tasks give theirs in their plans.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -196,25 +197,44 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ## Task 18 — Fades (D3 step 4) [careful]
 
-Q40 (fades in D3) is built as yes: this task. Dropping it to D4 leaves Tasks 15–17 and 19–21 unchanged.
+- Design: `docs/design/d3-scenes.md`.
+- In-depth plan: `docs/plans/task-18-fades.md`.
+- Q40 (fades in D3) is built as yes: this task. Dropping it to D4 leaves Tasks 15–17 and 19–21 unchanged.
+- Q48 is new, built as an assumption: a key set on only one side of a fade switches at the start.
+
+**Files:**
+- Changed: `show/player.py` (`blend`, `displayed`, `fading`, the fade in `go`/`blackout`/`frame`), `show/__init__.py`,
+  `docs/fixtures.md` §9 (the `fade` row, a Fades part), `README.md` (one line).
+- New: `tests/test_player_fades.py`, `tests/golden/scenes_fade.json` (a new golden file, on purpose).
+- Tests: `tests/player_rigs.py` (`runs` moved from `test_player_golden.py`, fading scenes).
 
 **Change:**
-- `go()` starts a fade of the scene's `fade` seconds from the look being shown, which may itself be mid-fade, to the
-  scene's.
-- The fade runs in attribute space, then renders, so binding limits and safety hold on every frame:
-  - continuous and bipolar values interpolate linearly on `FrameTime.seconds`;
-  - options, patterns, power, events and the extras that aren't numbers switch at the start.
+- `go()` starts a fade of the scene's `fade` seconds from **the look on the laser** (`displayed`: the states of the
+  last frame sent, mid-fade included) to the scene's target (`shown`, merged as its `keep` says). Its first frame is
+  the next `frame(t)`; it lasts `fade` seconds of `FrameTime.seconds`, so `dt` jitter doesn't change it.
+- The fade runs in attribute space, then renders (`blend`), so binding limits and safety hold on every frame:
+  - continuous and bipolar values, and a binding's numeric extras, move in a straight line;
+  - options, patterns, power, events and the extras that aren't numbers switch at the start;
+  - a key set on only one side switches at the start (ASSUMPTION(Q48));
+  - a start value that doesn't fit the target fixture's attribute (after a type change) switches.
 - `frame(t)` renders every tick while a fade runs, then returns `None`.
-- A fixture going to or coming from `blackout: true` cuts.
-- What a key set on only one side does is a question for the task's plan. The renderer has no default in attribute
-  space, so the likely answer is that it switches at the start.
-- Keys a `keep` scene keeps are equal on both sides, so they don't move. A `keep` scene arriving mid-fade merges over
-  the running fade's target look (the player's `shown`), and fades from the look on the laser.
+- Dark cuts both ways: to or from `blackout: true`, nothing playing, and the first scene after entering DMX mode.
+  `blackout()` ends a fade and makes the look on the laser dark.
+- A `go()` to the scene playing, with the same target, doesn't restart its fade (sound mode's dual fallback sends it
+  twice).
+- `set_rig` and `set_book` (every Settings refresh) keep a running fade's timing and fade on to the re-prepared
+  target; a fixture new to the patch cuts.
+- A `keep` scene arriving mid-fade merges over the running fade's target (`shown`) and fades from the look on the
+  laser, so kept keys finish their journey to that target.
 
 **Acceptance:**
-- Golden frames at t = 0, mid and end, for a fade and for a cue arriving mid-fade.
+- Golden frames at t = 0, mid and end, for a fade and for a cue arriving mid-fade (a `keep` scene).
 - `dt` jitter doesn't change a fade's length.
 - DMX Late stays 0 for two Gruolins.
+- Every Task 16–17 test, and `scenes_cut.json`, unchanged.
+
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1842); `ruff check .`; `scenes_cut.json` unchanged and
+`scenes_fade.json` checked by hand (plan §7.3); the regression table (plan §7.5).
 
 ---
 
