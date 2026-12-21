@@ -7,6 +7,6 @@ with plain data and can run on any thread that owns it
   player   the scene player: cues choose scenes, frame() is DMX's frame source
 """
 
-from .player import Prepared, ScenePlayer, prepare_scene
+from .player import Prepared, ScenePlayer, blend, prepare_scene
 
-__all__ = ['Prepared', 'ScenePlayer', 'prepare_scene']
+__all__ = ['Prepared', 'ScenePlayer', 'blend', 'prepare_scene']

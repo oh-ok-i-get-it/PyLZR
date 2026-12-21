@@ -256,6 +256,7 @@ In DMX mode, Sound Mode and the keyboard play **scenes**: named looks kept in `s
 - Without a `scenes.json`, PyLZR uses one scene, **Blackout**, on the quiet cue and SPACE. Your file replaces it, so map those cues yourself.
 - If the audio input stops (unplugged, or its driver stopped) while Sound Mode is on, Sound Mode sends its quiet cue (LOW 0 / HIGH 0), so the quiet cue's scene plays: dark by default, or a calm look if you map one.
 - Entering DMX mode starts dark; with Sound Mode on, the current cue's scene plays straight away. Leaving DMX mode blacks out, as before.
+- A scene's `fade` (seconds) glides its numbers (size, position, speeds) from the look on the laser; patterns, colours and power switch at the start. See [docs/fixtures.md §9](docs/fixtures.md).
 - The keyboard plays scenes only while Sound Mode is off, as in MIDI mode.
 - The tester's values win over the scene while it's open; closing it brings the scene back.
 

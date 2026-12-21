@@ -196,12 +196,12 @@ patterns, colours and power switch at the start. See docs/fixtures.md §9."
 
 ---
 
-## 6. Tests (+26: 1816 → 1842)
+## 6. Tests (+27: 1816 → 1843)
 
 New file `tests/test_player_fades.py`. `T(s)` is `FrameTime(s, round(s * 40), 0.025)`; `at(player, s)` takes a frame at
 `s` seconds; `dmx(states)` renders on `TWO`.
 
-### 6.1 Pure (23)
+### 6.1 Pure (24)
 
 **`blend`**
 
@@ -235,7 +235,7 @@ New file `tests/test_player_fades.py`. `T(s)` is `FrameTime(s, round(s * 40), 0.
 | 21 | `test_a_new_book_mid_fade_fades_on_to_the_edited_scene` | mid-fade, `GLIDE` edited (size 0.0, fade 3.0): fades from the start look to the new target, still ending at 11.0 |
 | 22 | `test_a_new_type_mid_fade_switches_what_doesnt_fit` | mid-fade to `MIXED` (Laser R an EL-400): renders cleanly every frame (`Render.unsupported == ()`), ends at 11.0 |
 
-(#1 has 3 ids: 21 rows → 23 tests.)
+(#1 has 3 ids: 22 rows → 24 tests. Corrected at build: this said 21 rows → 23.)
 
 ### 6.2 With `DMXOutput` (2, `qapp`)
 
@@ -268,7 +268,8 @@ written (runs split where a fixture starts; `PYLZR_UPDATE_GOLDEN=1`). Each step 
 
 ### 6.4 The count, and what must pass unchanged
 
-6.1: 21 rows, #1 with 3 ids: 23. 6.2: 2. 6.3: 1. **26**; 1816 + 26 = **1842**.
+6.1: 22 rows, #1 with 3 ids: 24. 6.2: 2. 6.3: 1. **27**; 1816 + 27 = **1843**. (Corrected at build: the plan
+miscounted 6.1 as 21 rows, so it said 26 and 1842.)
 
 Unchanged: all of `test_player.py` (every `BOOK` scene cuts; `test_every_go_is_a_change` still gets two equal
 frames), `test_player_golden.py` and `scenes_cut.json` (only `runs` moves to `player_rigs.py`), the app, window and
@@ -280,7 +281,7 @@ safety tests.
 
 1. **Targeted:** `python -m pytest tests/test_player_fades.py tests/test_player.py tests/test_player_golden.py
    tests/test_app.py tests/test_main_window_dmx.py tests/test_docs.py -q`.
-2. **Full suite three runs in a row:** **1842 passed** each time, `PYTHONDONTWRITEBYTECODE=1`. `ruff check .` clean.
+2. **Full suite three runs in a row:** **1843 passed** each time, `PYTHONDONTWRITEBYTECODE=1`. `ruff check .` clean.
    `tests/golden/`: only `scenes_fade.json` new.
 3. **The new golden file, checked by hand:**
    - step 3's pattern and colour channels equal step 5's, and its size and scan channels equal step 2's;

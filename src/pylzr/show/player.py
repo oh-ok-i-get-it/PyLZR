@@ -1,7 +1,11 @@
 """The scene player: cues choose scenes, and its frame() is DMXOutput's
 frame source (docs/design/d3-scenes.md).
 
-Cuts only: a new scene shows in full at the next frame (fades are Task 18).
+A scene with `fade` 0 cuts: it shows in full at the next frame. One with
+`fade` > 0 fades from the look on the laser (`displayed`) over that many
+seconds of frame time, in attribute space, rendered every frame (blend):
+numbers move in a straight line, everything else switches at the start,
+and dark cuts both ways.
 
 A scene goes over the look being shown. Its `keep` says what happens to
 what it doesn't set (Q42): the fixture's default ('nothing'), what the
@@ -38,6 +42,8 @@ State = Mapping[AttrKey, Any]
 Look  = Mapping[str, State | None]      # fixture → the state it shows; None (or missing): dark, nothing to keep
 
 _NOTHING_SHOWN: Look = MappingProxyType({})
+
+NUMBERS = (Kind.CONTINUOUS, Kind.BIPOLAR)      # the attribute kinds a fade moves; the rest switch at the start
 
 
 @dataclass(frozen=True)
@@ -137,13 +143,58 @@ def prepare_scene(rig: Rig, scene: Scene | None, shown: Look | None = None) -> P
     return Prepared(MappingProxyType(states), MappingProxyType(unsupported), tuple(notes))
 
 
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _fits(renderer: Renderer, key: AttrKey, value: Any) -> bool:
+    try:
+        renderer.attributes.validate(key, value)
+    except ValueError:
+        return False
+    return True
+
+
+def blend(renderer: Renderer, start: State | None, target: State | None, p: float) -> State | None:
+    """The state `p` (0..1) of the way from `start` to `target`, in
+    attribute space. None (dark) on either side, or p >= 1: `target`.
+    A key of `target` whose attribute is a number on this fixture, with a
+    number in `start` that fits it, moves in a straight line; every other
+    key of `target` has its target value from the start. Keys only in
+    `start` are dropped. ASSUMPTION(Q48): a key on one side switches at the
+    start (the alternative: bipolar keys fade to or from 0).
+
+    Both ends fit the attribute and its range is an interval, so every value
+    between fits too: blend never makes a value the renderer refuses."""
+    if start is None or target is None or p >= 1:
+        return target
+    attributes = renderer.attributes
+    state: dict[AttrKey, Any] = {}
+    for key, value in target.items():
+        begin = start.get(key)
+        if (_number(begin) and _number(value) and key.name in attributes
+                and attributes[key.name].kind in NUMBERS and _fits(renderer, key, begin)):
+            state[key] = begin + (value - begin) * p
+        else:
+            state[key] = value
+    return MappingProxyType(state)
+
+
+@dataclass
+class _Fade:
+    start:   Look                # the look on the laser when the fade began (displayed)
+    seconds: float               # the scene's fade
+    t0:      float | None = None     # FrameTime.seconds of its first frame; None until that frame
+
+
 class ScenePlayer:
     """Plays scenes on a rig: cues choose scenes, and frame() is the DMX
     frame source (docs/design/d3-scenes.md).
 
-    Cuts only: a new scene shows in full at the next frame (fades: Task 18).
-    A scene goes over the look being shown, which its `keep` mode may keep
-    parts of. Preparing a scene (go, set_rig, set_book) never fails on
+    A scene with `fade` 0 cuts: it shows in full at the next frame. One with
+    `fade` > 0 fades from the look on the laser (`displayed`) to its own
+    (`shown`), rendered every frame until it ends (blend). A scene goes over
+    the look being shown, which its `keep` mode may keep parts of. Preparing a scene (go, set_rig, set_book) never fails on
     content: keys a fixture can't use are skipped and listed in
     unsupported(). Rendering happens only in frame(), so a renderer bug is a
     frame-source failure (the look holds, and DMXOutput stops after three).
@@ -162,6 +213,8 @@ class ScenePlayer:
         self._written: frozenset[int] = frozenset()     # the channels the last frame sent held
         self._logged: set[str] = set()             # notes logged (once in the player's life)
         self._unmapped: set[str] = set()           # cue keys with no scene, logged (until set_book)
+        self._displayed: dict[str, State | None] = {}   # the states of the last frame sent (missing: dark)
+        self._fade: _Fade | None = None
         self._prepare()                            # so the first frame is dark
 
     # ── What it shows ───────────────────────────────────────────────────
@@ -185,6 +238,18 @@ class ScenePlayer:
         dark. It is the last prepared look, also before a frame sent it."""
         return self._prepared.states
 
+    @property
+    def displayed(self) -> Look:
+        """The look on the laser, in attributes: the states of the last
+        frame sent, mid-fade included; None (or missing): dark. A fade
+        starts from it."""
+        return MappingProxyType(self._displayed)
+
+    @property
+    def fading(self) -> bool:
+        """A fade has started and its last frame hasn't been sent yet."""
+        return self._fade is not None
+
     def unsupported(self) -> Mapping[str, tuple[AttrKey, ...]]:
         """What of the scene playing can't be used here (see Prepared); {} when dark."""
         return self._prepared.unsupported
@@ -192,11 +257,21 @@ class ScenePlayer:
     # ── Changing it ─────────────────────────────────────────────────────
 
     def go(self, scene: Scene):
-        """Show `scene` from the next frame, over the look shown now. Every
-        go() is a change, also to the scene already playing."""
+        """Show `scene` from the next frame, over the look shown now: a cut,
+        or a fade of scene.fade seconds from the look on the laser. Every
+        go() is a change, also to the scene already playing; but a go() to
+        the scene playing, with the same target, doesn't restart its fade
+        (sound mode's dual fallback sends one scene twice)."""
+        same, target = scene == self._scene, self._prepared.states
         self._base = self.shown
         self._scene = scene
         self._prepare()
+        if same and self._prepared.states == target:
+            return
+        lit = any(state is not None for state in self._displayed.values())
+        to_light = any(state is not None for state in self._prepared.states.values())
+        # Dark cuts both ways: from dark there's nothing to fade from, and dark has nothing to fade to
+        self._fade = _Fade(dict(self._displayed), scene.fade) if scene.fade > 0 and lit and to_light else None
 
     def blackout(self):
         """Dark from the next frame; the scene is forgotten.
@@ -205,6 +280,8 @@ class ScenePlayer:
         scenes build on the look before it)."""
         self._scene = None
         self._base = _NOTHING_SHOWN
+        self._fade = None
+        self._displayed = {}                       # a scene after this starts from dark: it cuts
         self._prepare()
 
     def on_cue(self, cue: Cue):
@@ -222,13 +299,15 @@ class ScenePlayer:
 
     def set_rig(self, rig: Rig):
         """Play on `rig` from the next frame: the scene playing (or dark) is
-        prepared again over the same look, by fixture name."""
+        prepared again over the same look, by fixture name. A running fade
+        keeps its timing; a fixture new to the patch cuts."""
         self._rig = rig
         self._prepare()
 
     def set_book(self, book: SceneBook):
         """Cues play from `book`. The scene playing, edited, shows its new
-        version; deleted or renamed, its look holds until the next cue."""
+        version (a running fade fades on to it, with its own timing);
+        deleted or renamed, its look holds until the next cue."""
         self._book = book
         self._unmapped.clear()
         if self._scene is None:
@@ -249,13 +328,26 @@ class ScenePlayer:
     # ── The frame source ────────────────────────────────────────────────
 
     def frame(self, t: FrameTime) -> dict[int, int] | None:
-        """{DMX channel: value} for every usable fixture after a change, with
-        the channels the last frame held and this one doesn't at 0; None
-        while nothing changed. `t` is unused by cuts (fades: Task 18)."""
-        if not self._changed:
+        """{DMX channel: value} for every usable fixture after a change and
+        on every frame of a fade, with the channels the last frame held and
+        this one doesn't at 0; None while nothing changes. A fade's first
+        frame sets its start time; it lasts its seconds of `t.seconds`, so
+        uneven frames don't change its length."""
+        fade = self._fade
+        if not self._changed and fade is None:
             return None
+        p = 1.0
+        if fade is not None:
+            if fade.t0 is None:
+                fade.t0 = t.seconds
+            elif t.seconds < fade.t0:              # the clock restarted (DMXOutput.start()): fade again from here
+                fade.start, fade.t0 = dict(self._displayed), t.seconds
+            p = min(1.0, (t.seconds - fade.t0) / fade.seconds)
         values: dict[int, int] = {}
-        for name, state in self._prepared.states.items():
+        displayed: dict[str, State | None] = {}
+        for name, target in self._prepared.states.items():
+            state = target if fade is None else blend(self._rig.renderer(name), fade.start.get(name), target, p)
+            displayed[name] = state
             if state is None:
                 address = self._rig.patch.entry(name).address
                 values.update(dict.fromkeys(range(address, address + self._rig.renderer(name).footprint), 0))
@@ -264,5 +356,8 @@ class ScenePlayer:
                 values.update((start + i, value) for i, value in enumerate(render.values))
         written = frozenset(values)
         values.update(dict.fromkeys(self._written - written, 0))
-        self._written, self._changed = written, False      # only now: a render that raised tries again next frame
+        # Only now: a render that raised tries again next frame (the fade's clock goes on)
+        self._written, self._displayed, self._changed = written, displayed, False
+        if p >= 1:
+            self._fade = None
         return values

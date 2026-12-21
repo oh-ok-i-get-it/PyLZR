@@ -399,7 +399,7 @@ scene, as they choose a note in MIDI mode.
 | Key | Required | What it is |
 |---|---|---|
 | `name` | yes | 1–32 characters; unique, ignoring case |
-| `fade` | no | Seconds from the look before to this one, 0–60. Left out: 0, a cut (fades are played from a later step of v0.7.0) |
+| `fade` | no | Seconds to fade from the look on the laser to this one, 0–60. Left out: 0, a cut |
 | `keep` | no | What happens to what the scene doesn't set: `nothing`, `layers` or `everything` (below). Left out: `nothing` |
 | `states` | no | The look: an attribute state for `*` (every fixture) and/or for fixtures by their patch name |
 
@@ -424,6 +424,19 @@ always means every fixture, so a fixture named `*` can't be given a state of its
   attributes.
 - Tip: use whole looks for sound mode's cues (it jumps between them, and when the music stops it should land
   somewhere known) and `keep` scenes for keys you play on top.
+
+**Fades.** A scene with a `fade` glides from the look on the laser to its own over that many seconds:
+- numbers (size, position, speeds, a laser's numeric extras) move in a straight line; options, patterns, `power` and
+  the rest switch at the start, so a fade to a scene with another pattern changes the pattern at once and then glides
+  its size and position;
+- an attribute set on only one side switches at the start too;
+- dark cuts: a `blackout` scene is dark at once, and a scene after dark (a blackout, or entering DMX mode) shows at
+  once;
+- a cue during a fade starts the new scene's fade from where the laser is; a cue for the scene already fading doesn't
+  restart it;
+- a `keep` scene keeps the target of the fade it arrives in, and fades the kept attributes on from where they are;
+- opening Settings during a fade (which reads `scenes.json` again) doesn't jump it: an edited scene fades on to its new
+  version, in the time left.
 
 A state's values:
 - a number for continuous and bipolar attributes, text for options;

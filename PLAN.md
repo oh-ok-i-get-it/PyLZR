@@ -32,7 +32,7 @@ reversible option and marked `# ASSUMPTION(Q<n>)`. The table is in the design no
 
 Every task ends with:
 - `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
-  Task 17, 1842 after Task 18. Later tasks give theirs in their plans.
+  Task 17, 1843 after Task 18. Later tasks give theirs in their plans.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -195,7 +195,7 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ---
 
-## Task 18 — Fades (D3 step 4) [careful]
+## Task 18 — Fades (D3 step 4) [careful] — DONE (1843 tests)
 
 - Design: `docs/design/d3-scenes.md`.
 - In-depth plan: `docs/plans/task-18-fades.md`.
@@ -233,7 +233,7 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 - DMX Late stays 0 for two Gruolins.
 - Every Task 16–17 test, and `scenes_cut.json`, unchanged.
 
-**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1842); `ruff check .`; `scenes_cut.json` unchanged and
+**Verify:** the targeted tests (plan §7.1); `pytest -q` ×3 (1843); `ruff check .`; `scenes_cut.json` unchanged and
 `scenes_fade.json` checked by hand (plan §7.3); the regression table (plan §7.5).
 
 ---

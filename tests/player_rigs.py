@@ -56,6 +56,40 @@ def zeros(first: int, last: int) -> dict[int, int]:
     return dict.fromkeys(range(first, last + 1), 0)
 
 
+def runs(frame: dict[int, int] | None, r: Rig) -> dict[str, list[int]] | None:
+    """The frame as runs of consecutive channels, split where a fixture starts."""
+    if frame is None:
+        return None
+    starts = {r.patch.entry(name).address for name in r.usable}
+    result: dict[str, list[int]] = {}
+    first = previous = None
+    values: list[int] = []
+    for channel in sorted(frame):
+        if previous is not None and (channel != previous + 1 or channel in starts):
+            result[f'{first}-{previous}'] = values
+            first, values = None, []
+        if first is None:
+            first = channel
+        values.append(frame[channel])
+        previous = channel
+    if values:
+        result[f'{first}-{previous}'] = values
+    return result
+
+
+# ── Fading scenes (test_player_fades.py) ──
+
+RED_SCAN = Scene('Red scan', {'*': {**{str(k): v for k, v in RED.states['*'].items()},
+                                    'scan_speed': 0.2, 'pos_x': 0.5, 'x_bright_scan': 0.2},
+                              'Laser R': {'color': 'blue', 'pos_x@b': -0.2}})
+GLIDE    = Scene('Glide', {'*': {'power': 'on', 'pattern': LINE, 'color': 'green', 'size': 0.2, 'scan_speed': 0.8,
+                                 'pos_x': -0.5, 'x_bright_scan': 0.6}}, fade=1.0)
+FLASH    = Scene('Flash', {'*': {'color': 'white', 'size': 1.0}}, fade=0.5, keep='everything')
+
+FADE_BOOK = SceneBook(BOOK.scenes + (GLIDE, RED_SCAN, FLASH),
+                      {**BOOK.cues, 'K30': 'Glide', 'K31': 'Red scan', 'K32': 'Flash'})
+
+
 # ── A show in the fixtures folder (the app reads it through its library) ──
 
 ONE = Patch((PatchEntry('Laser 1', GRUOLIN.key, 1),))

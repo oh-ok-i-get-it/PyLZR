@@ -107,18 +107,25 @@ class Prepared:                                  # a scene made ready for one ri
     notes:       tuple[tuple[int, str], ...]     # (logging level, message)
 def prepare_scene(rig: Rig, scene: Scene | None, shown: Look | None = None) -> Prepared
                                                  # pure; merged over `shown` as scene.keep says; None: every fixture dark
+def blend(renderer: Renderer, start: State | None, target: State | None, p: float) -> State | None
+                                                 # pure; p of the way in attribute space (numbers move, the rest switches)
 
 class ScenePlayer:
     def __init__(self, rig: Rig, book: SceneBook)
     def set_rig(self, rig: Rig) -> None;  def set_book(self, book: SceneBook) -> None
-    def go(self, scene: Scene) -> None           # starts at the next frame(t): a cut, or (Task 18) a fade from the look shown
+    def go(self, scene: Scene) -> None           # starts at the next frame(t): a cut, or a fade from `displayed`
     def blackout(self) -> None                   # dark at the next frame, scene and fade forgotten
     def on_cue(self, cue: Cue) -> None           # book.for_cue → go(); unknown → hold (logged at DEBUG once per key)
-    def frame(self, t: FrameTime) -> Mapping[int, int] | None   # the FrameSource: None while static and unchanged
+    def frame(self, t: FrameTime) -> Mapping[int, int] | None   # the FrameSource: every tick of a fade; else None
+                                                                # while unchanged
     @property
     def current(self) -> Scene | None; def unsupported(self) -> Mapping[str, tuple[AttrKey, ...]]   # per fixture, for the UI
     @property
-    def shown(self) -> Look                      # the look being shown, in attributes
+    def shown(self) -> Look                      # the target look, in attributes (keep modes merge over it)
+    @property
+    def displayed(self) -> Look                  # the look on the laser: the states of the last frame sent
+    @property
+    def fading(self) -> bool
 ```
 
 The file's JSON form (written by `to_json`, read by `load_scenes`):
@@ -214,8 +221,14 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - leaving DMX mode calls `player.blackout()`; entering it calls `AudioEngine.resend_cue()` after `start()`;
    - `DMXOutput.send` logs "DMX isn't sending" for a cue while stopped;
    - the README's DMX Output section has a Scenes part.
-4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18. Planned in `docs/plans/task-18-fades.md`:
-   `blend`, `ScenePlayer.displayed` and `fading`, a new golden file `scenes_fade.json`.
+4. Fades (interpolate in attribute space; `fade` per scene). PLAN Task 18. **Built** as planned in
+   `docs/plans/task-18-fades.md`:
+   - `blend(renderer, start, target, p)`: numbers move, the rest switches at the start (Q48), start values that don't
+     fit switch;
+   - `ScenePlayer.displayed` (the look on the laser, where a fade starts) and `fading`;
+   - `go()` starts no fade from dark or to dark, and doesn't restart the scene already fading;
+   - `frame(t)` renders every tick of a fade, timed by `FrameTime.seconds`; `set_rig`/`set_book` keep its timing;
+   - a new golden file `scenes_fade.json`.
 5. GUI, in two tasks:
    - the Scenes tab (capture from `AttributeTester.state()`, `attribute_tester.py:515-522`), PLAN Task 19;
    - the cue grid and the Blackout button, PLAN Task 20.

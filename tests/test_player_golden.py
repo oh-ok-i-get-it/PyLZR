@@ -15,10 +15,10 @@ import os
 from pathlib import Path
 
 import pytest
-from player_rigs import BOOK, CALM, EL400, GRUOLIN, TWO, rig
+from player_rigs import BOOK, CALM, EL400, GRUOLIN, TWO, rig, runs
 
 from pylzr.core.clock import FrameTime
-from pylzr.fixtures import Rig, Scene, parse_cue_key
+from pylzr.fixtures import Scene, parse_cue_key
 from pylzr.fixtures.jsonio import dumps
 from pylzr.show import ScenePlayer
 
@@ -50,27 +50,6 @@ STEPS = [
     ('tick', None),
     ('set_book: Calm in blue', lambda player: player.set_book(BLUE_CALM)),
 ]
-
-
-def runs(frame: dict[int, int] | None, r: Rig) -> dict[str, list[int]] | None:
-    """The frame as runs of consecutive channels, split where a fixture starts."""
-    if frame is None:
-        return None
-    starts = {r.patch.entry(name).address for name in r.usable}
-    result: dict[str, list[int]] = {}
-    first = previous = None
-    values: list[int] = []
-    for channel in sorted(frame):
-        if previous is not None and (channel != previous + 1 or channel in starts):
-            result[f'{first}-{previous}'] = values
-            first, values = None, []
-        if first is None:
-            first = channel
-        values.append(frame[channel])
-        previous = channel
-    if values:
-        result[f'{first}-{previous}'] = values
-    return result
 
 
 def play() -> list[dict]:

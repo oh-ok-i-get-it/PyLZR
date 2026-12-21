@@ -5,8 +5,9 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 18 (fades) is planned, not built.** Plan: `docs/plans/task-18-fades.md`. Expected suite: 1842 (1816 + 26).
-Baseline at `a92b202`: 1816 passed (20 Dec 2026).
+**Task 18 (fades) is built, waiting for review.** Plan (committed as `d0f6a60`): `docs/plans/task-18-fades.md`.
+Suite: **1843 passed** (1816 + 27; the plan said 26 and 1842, but its table has 22 rows of pure tests, not 21: the
+plan is corrected).
 - A scene's `fade` plays: numbers (and numeric extras) move in a straight line on `FrameTime.seconds`; options,
   patterns, power and the rest switch at the start; dark cuts both ways. In attribute space, rendered every frame.
 - A fade starts from the look on the laser (new `ScenePlayer.displayed`, the states of the last frame sent), not from
@@ -14,6 +15,26 @@ Baseline at `a92b202`: 1816 passed (20 Dec 2026).
 - New Q48, built as an assumption: a key on only one side of a fade switches at the start.
 - The scene playing doesn't restart its fade on a second `go()`; `set_rig`/`set_book` keep a running fade's timing.
 - Only `show/player.py`, its tests and the docs change; a new golden file `tests/golden/scenes_fade.json`.
+
+Results (Task 18):
+- `pytest -q`: 1843 passed, three runs in a row (16.80 s, 17.64 s, 18.48 s), with `PYTHONDONTWRITEBYTECODE=1`.
+  `ruff check .`: clean. `tests/golden/`: `scenes_cut.json` unchanged; `scenes_fade.json` new, checked by hand (plan
+  §7.3): step 3 has Glide's colour with Red scan's size and scan speed; step 4's size channel is exactly halfway (153
+  between 102 and 204); Laser R's `pos_x@b` (only in the start) is at the centre, 128, from step 3 on (Q48); step 10 is
+  white with step 9's size; step 12 equals Flash over Glide rendered directly; step 14 is all 0.
+- **One small addition beyond the plan:** `go()` starts no fade when nothing is lit on the laser or the target lights
+  nothing, so the first scene, a scene after a blackout and a fade to Blackout are plain cuts and `fading` stays False
+  (the plan's "dark cuts both ways", made exact; #14, #15 and #17 check `fading` too).
+- Two test fixes on the first run, not player bugs: the Gruolin's size channel goes up as the size goes down (the DMX
+  test now checks a steady move either way), and `start()` emits `frame_overrun(0)` by design (the budget test expects
+  just that one).
+- Speed (measured, not a test): a fade frame for two Gruolins takes 0.10 ms (best of 5 × 1000), against the 10 ms
+  budget; the plan estimated 0.08 ms.
+- Regression table (plan §7.5, `scratchpad/regress18.py`): all 14 rows caught. Breaks inside `blend` are caught by the
+  `blend` tests, the golden file and the tests that check numbers directly (#10, #12, #21, the DMX glide), not by #7,
+  whose expected frames use `blend` itself. Every file was restored byte for byte (`git diff --stat` identical before
+  and after) and its `__pycache__` cleared.
+- **Hardware check (plan §7.6, with Task 17's): not run yet.** Nothing here drove a real laser, node or MIDI port.
 
 **Task 17 (playback in the app) is committed as `a92b202`.** Its hardware check (plan §7.6) isn't recorded here
 yet: please add what you saw (or run it with Task 18's, plan §7.6). Plan (committed as `415c10d`):
