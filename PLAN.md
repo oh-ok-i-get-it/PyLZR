@@ -33,7 +33,7 @@ stall plays the quiet cue's scene. The others are built as the most reversible o
 
 Every task ends with:
 - `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
-  Task 17, 1843 after Task 18, 1885 after Task 19, 1913 after Task 20. Later tasks give theirs in their plans.
+  Task 17, 1843 after Task 18, 1885 after Task 19, 1913 after Task 20, 1914 after Task 21.
 - `ruff check .`.
 - The golden files changed only on purpose (`tests/golden/pipeline.json`, `tests/golden/gruolin_renders.json`; Task 16
   adds one).
@@ -317,11 +317,36 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ## Task 21 — Docs and v0.7.0 (D3 step 6) [mechanical]
 
-- README: a "Scenes" section (making scenes, the cue grid, the stall, the tester still overriding); the DMX section's
-  "scenes come in a later version" note goes.
-- `docs/fixtures.md` §9 final; the version 0.7.0 in `pyproject.toml`, README and `uv.lock`.
-- ROADMAP: D3 under Done.
-- The design note's "As built".
+- Design: `docs/design/d3-scenes.md` (Migration step 6; "As built").
+- In-depth plan: `docs/plans/task-21-docs-v070.md`.
+- No new questions. The README's Creator's Commentary changes under Q28's rule (only what's factually stale).
+
+**Files:**
+- Changed: `README.md`, `pyproject.toml`, `uv.lock`, `docs/design/d3-scenes.md`, `ROADMAP.md`, `docs/AUDIT.md`,
+  `PLAN.md`, `HANDOFF.md`.
+- Tests: `tests/test_docs.py` (+1).
+
+**Change:**
+- The README's Scenes docs were written in Tasks 17–20 (the DMX section's Scenes part, "Make scenes", "Map cues"), and
+  the "scenes come in a later version" note went in Task 17. What's left:
+  - version 0.7.0; a Features bullet; `show/` in Project Structure;
+  - a short "Your first show" list at the top of the Scenes part, linking the steps in order;
+  - the stale Usage lines (Sound Mode and keys "MIDI note" only; scenes in the fixtures folder; DMX Late "until scenes
+    arrive in v0.7.0");
+  - Creator's Commentary: a v0.7.0 bullet, and "DMX mode can't play scenes yet" with the Scenes bullet goes.
+- `docs/fixtures.md` §9 is complete; a test now checks its keyboard slot table against `midi.KEY_NAMES`.
+- The version 0.7.0 in `pyproject.toml`, README and `uv.lock`.
+- ROADMAP: D3 prep and D3 under Done (v0.7.0), D3's hardware check under Open checks.
+- The design note: Interfaces in line with the code (`ScenePlayer.cue`/`rig`/`book`, `render_look`, App's scene
+  names, the cue handler, `resend_cue`), migration step 6, an "As built" paragraph.
+- AUDIT: P4 and I10 get Task 17's hash (`a92b202`).
+
+**Acceptance:**
+- One version everywhere; every relative link resolves; the slot table matches the keyboard.
+- Goldens unchanged.
+
+**Verify:** `pytest -q` ×3 (1914); `ruff check .`; `uv lock --check --offline`; the regression table (plan §8.4);
+the README read through by hand (plan §8.5).
 
 ---
 

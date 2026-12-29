@@ -5,7 +5,16 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 20 (the cue grid and blackout) is built, not committed yet.** Plan (committed as `cb21d47`):
+**Task 21 (docs and v0.7.0) is planned, not built.** Plan: `docs/plans/task-21-docs-v070.md`. Expected suite: 1914
+(1913 + 1). Baseline at `5170e58`: 1913 passed (28 Dec 2026).
+- The README's scene docs exist (Tasks 17–20). Left: version 0.7.0, a Features bullet, `show/` in Project Structure,
+  a "Your first show" list, four stale Usage lines, and Q28-rule fixes to the Creator's Commentary (the MIDI
+  recommendation stays: plan 9.1).
+- The design note's Interfaces caught up with the code, migration step 6, "As built"; ROADMAP: D3 prep and D3 done;
+  AUDIT P4 and I10 get `a92b202`.
+- One new test: `docs/fixtures.md` §9's keyboard slot table against `midi.KEY_NAMES`.
+
+**Task 20 (the cue grid and blackout) is committed as `5170e58`.** Plan (committed as `cb21d47`):
 `docs/plans/task-20-cue-grid.md`. Suite: **1913 passed** (1885 + 28, as planned).
 - A fifth tester tab, **Cues** (Q43 refined: the Scenes tab is full): the 4×4 sound-mode cells with a Dual toggle and
   the 48 keys, each a dropdown saved at once through `App.save_scenes`. Dual cells with none show their plain
@@ -592,7 +601,7 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 20's build and commit it; then plan Task 21 (docs and v0.7.0, `PLAN.md`). The hardware check for Tasks
+Review the Task 21 plan (`docs/plans/task-21-docs-v070.md`), then build it. The hardware check for Tasks
 17–20 is still to be recorded: map a key in the Cues tab and press it, watch the grid follow sound mode, and press
 Blackout during a show (Task 20 plan §7.5).
 Still open from D3 prep:
