@@ -25,6 +25,12 @@ building blocks from gui/widgets.py over per-widget stylesheets:
     status          a muted one-line status label
     sound-mode      the big Sound Mode toggle (its dot is the button's on/off icon)
     toolbar-button  an icon-only button, outlined on hover, accent when checked (the gear)
+
+Cue cells (the tester's Cues tab) are plain dropdowns with marks, set with widgets.set_props():
+    mark            'keep' (accent text: the scene keeps, a change on top of the look) or 'inherited' (muted
+                    text: a dual cell playing its plain cell's scene)
+    quiet           'true': a dashed border (the quiet cue, which also plays on an audio stall)
+    playing         'true': a green border on a green tint (the cue playing now)
 """
 
 import sys
@@ -365,6 +371,10 @@ QLabel[role="warning"] {{
 QLabel[role="detail"]  {{ color: {t.TEXT}; font-size: {t.SIZE_LABEL}px; background: transparent; }}
 QLabel[role="readout"][state="ignored"] {{ color: {t.WARN}; }}
 QComboBox[state="ignored"] {{ border-color: {t.WARN}; color: {t.WARN}; }}
+QComboBox[mark="keep"] {{ color: {t.ACCENT}; }}
+QComboBox[mark="inherited"] {{ color: {t.TEXT_MUTED}; }}
+QComboBox[quiet="true"] {{ border-style: dashed; }}
+QComboBox[playing="true"] {{ border-color: {t.OK}; background: {t.OK_TINT}; }}
 QLabel[role="problem"] {{ color: {t.WARN}; font-size: {t.SIZE_LABEL}px; background: transparent; }}
 QLabel[role="readout"] {{
     color: {t.TEXT}; font-family: "{t.MONO_FONT}"; font-size: {t.SIZE_LABEL}px; background: transparent;

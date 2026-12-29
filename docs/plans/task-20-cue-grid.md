@@ -104,8 +104,9 @@ Layout (in a scroll area; the window height stays 660):
 - **SOUND MODE card:** a **Dual** toggle (`small-button`, checkable) and a note "Off: the plain cues. On: the cues
   sent while dual mode is on; one with no scene plays its plain cell's". A 5 × 5 grid: column headers `HIGH 0`…`HIGH
   3`, row headers `LOW 0`…`LOW 3`, a dropdown per cell (`ElidedComboBox`, scroll-safe).
-- **KEYS card:** 48 cells in 4 columns (12 rows), cue order, each a key label (`1`, `Q`, `TAB`, `SPACE`, …; letters
-  in upper case) and a dropdown.
+- **KEYS card:** 48 cells in 3 columns (16 rows), cue order, each a key label (`1`, `Q`, `TAB`, `SPACE`, …; letters
+  in upper case) and a dropdown, under a note "Keys play while Sound Mode is off". (Built: the plan had 4 columns of
+  12, which left each dropdown about 100 px at the tester's width, too narrow for most scene names; see 7.3.)
 - The `ProblemLine` under the cards.
 
 Cells:
@@ -114,8 +115,9 @@ Cells:
   scene of its own: plays LOW 2 × HIGH 0's" (Q41); property `mark="inherited"`.
 - A cell whose scene keeps (`layers` or `everything`): property `mark="keep"`; tooltip names the keep mode ("Keep
   untouched layers: a change on top of the look playing").
-- The **quiet** cell (LOW 0 × HIGH 0): property `quiet="true"`, tooltip "Also plays when the audio input stalls
-  (Q45)", and in the dual view disabled ("The quiet cue has no dual variant").
+- The **quiet** cell (LOW 0 × HIGH 0): property `quiet="true"`, tooltip "Also plays when the audio input stalls"
+  (no question numbers in the UI), and in the dual view disabled ("The quiet cue has no dual variant"), showing the
+  plain cue's scene (it is the same cue).
 - The **playing** cell: property `playing="true"` (see 2.4).
 - Choosing an item emits `book_edited(book.with_cue(key, name), 'mapped KEY to "NAME"' | 'cleared KEY')`; nothing
   if unchanged.

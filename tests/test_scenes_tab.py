@@ -419,3 +419,13 @@ def test_reset_turns_try_off_and_clears_the_form(tab, sent):
     assert not tab.trying() and tab._try.text() == 'OFF'
     assert tab.draft() == {} and tab.loaded() is None and tab._list.currentItem() is None
     assert sent == []
+
+
+def test_the_playing_scene_is_bold_in_the_list(tab):
+    assert tab.bold_rows() == []
+    tab.show_playing('Calm')
+    assert tab.bold_rows() == ['Calm']
+    tab.set_book(FADE_BOOK)                                  # a refilled list keeps it
+    assert tab.bold_rows() == ['Calm']
+    tab.show_playing('')
+    assert tab.bold_rows() == []

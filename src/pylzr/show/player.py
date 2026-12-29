@@ -224,6 +224,7 @@ class ScenePlayer:
         self._rig = rig
         self._book = book
         self._scene: Scene | None = None          # None: dark
+        self._cue: str | None = None               # the key of the cue that started _scene; None: not a cue
         self._base: Look = _NOTHING_SHOWN          # the look shown when _scene went on, which it was merged with
         self._written: frozenset[int] = frozenset()     # the channels the last frame sent held
         self._logged: set[str] = set()             # notes logged (once in the player's life)
@@ -246,6 +247,13 @@ class ScenePlayer:
     def current(self) -> Scene | None:
         """The scene playing; None: dark."""
         return self._scene
+
+    @property
+    def cue(self) -> str | None:
+        """The key of the cue that started the scene playing ('L2H0D' for a
+        dual cue that plays its plain cue's scene); None when dark, or when
+        the scene was started by go() and not by a cue."""
+        return self._cue
 
     @property
     def shown(self) -> Look:
@@ -278,6 +286,7 @@ class ScenePlayer:
         the scene playing, with the same target, doesn't restart its fade
         (sound mode's dual fallback sends one scene twice)."""
         same, target = scene == self._scene, self._prepared.states
+        self._cue = None                           # on_cue sets it after: a go() of its own isn't a cue
         self._base = self.shown
         self._scene = scene
         self._prepare()
@@ -294,6 +303,7 @@ class ScenePlayer:
         blackout keeps nothing (the alternative: blackout as a mute, and keep
         scenes build on the look before it)."""
         self._scene = None
+        self._cue = None
         self._base = _NOTHING_SHOWN
         self._fade = None
         self._displayed = {}                       # a scene after this starts from dark: it cuts
@@ -301,7 +311,8 @@ class ScenePlayer:
 
     def on_cue(self, cue: Cue):
         """Play the cue's scene (a dual cue falls back to its plain cue's,
-        Q41). A cue with no scene changes nothing: the look holds."""
+        Q41), and keep the cue's key (`cue`). A cue with no scene changes
+        nothing: the look holds, and so does `cue`."""
         key = cue_key(cue)
         scene = self._book.for_cue(cue)
         if scene is None:
@@ -311,6 +322,7 @@ class ScenePlayer:
             return
         log.info(f'Scene: {scene.name} ({key})', extra={'tone': Tone.MODE})
         self.go(scene)
+        self._cue = key
 
     def set_rig(self, rig: Rig):
         """Play on `rig` from the next frame: the scene playing (or dark) is

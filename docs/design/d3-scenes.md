@@ -68,6 +68,11 @@ Updated 20 Dec 2026 while planning Task 20 (`docs/plans/task-20-cue-grid.md`):
 - **Blackout is dark until the next cue** (Q50, new): a button in the Cues tab, `App.scene_blackout()`.
 - **Key names are public** (`midi/key_map.KEY_NAMES`), so the grid labels its keys from the keyboard's own table.
 
+Updated 28 Dec 2026 while building Task 20:
+- **The keys are in three columns (16 rows), not four:** at the tester's width, four columns leave each dropdown
+  about 100 px, too narrow for most scene names; three give about 150 px, as wide as the mode cells. The tab scrolls
+  a little further.
+
 ## Scope
 Named looks written in attributes, a map from cues to scenes, and playback through the frame source, so sound mode
 and the keyboard drive the laser directly in DMX mode.
@@ -258,7 +263,9 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - the Scenes tab (capture from `AttributeTester.state()`), PLAN Task 19. **Built** as planned in
      `docs/plans/task-19-scenes-tab.md`: `gui/scenes_tab.py` (list, form, capture then trim, save/delete, Try),
      `render_look` in `show/` (shared by Try and the player), `App.save_scenes`;
-   - the cue grid and the Blackout button, PLAN Task 20. Planned in `docs/plans/task-20-cue-grid.md`.
+   - the cue grid and the Blackout button, PLAN Task 20. **Built** as planned in `docs/plans/task-20-cue-grid.md`:
+     `gui/cues_tab.py` (the mode grid with Dual, the keys, the marks, Playing, Blackout), `ScenePlayer.cue`,
+     `App.scene_changed` / `playing()` / `scene_blackout()`, `ScenesTab.show_playing`, `midi.KEY_NAMES`.
 6. README section; v0.7.0. PLAN Task 21.
 
 ## Tests

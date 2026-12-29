@@ -31,7 +31,7 @@ def setup(harness, fixtures=2, tab='attributes'):
 
 def test_the_tester_has_four_tabs(harness):
     tester, _ = setup(harness, fixtures=0)
-    assert tester.tabs() == ['Channels', 'Attributes', 'Patterns', 'Scenes']
+    assert tester.tabs() == ['Channels', 'Attributes', 'Patterns', 'Scenes', 'Cues']
 
 
 def test_the_apps_patch_reaches_the_tab(harness):

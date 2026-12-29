@@ -43,7 +43,9 @@ class MainWindow(QWidget):
     Settings → DMX shows the fixture library (re-read each time Settings
     opens); the patch is saved on every edit, and tags made in the tester's
     Patterns tab are saved to your copy of the fixture type's binding, and
-    scenes made in its Scenes tab to scenes.json.
+    scenes made in its Scenes tab, and cues mapped in its Cues tab, to
+    scenes.json. The Cues and Scenes tabs show what the show plays
+    (app.scene_changed).
     """
 
     def __init__(self, app: 'App'):
@@ -104,6 +106,7 @@ class MainWindow(QWidget):
         app.fixtures_changed.connect(self._show_fixtures)
         app.settings_applied.connect(self._show_settings)
         app.nodes_found.connect(self._on_nodes_found)
+        app.scene_changed.connect(self._show_playing)
 
         # Control panel → app
         self.controls.count_rate_changed.connect(app.set_count_rate)
@@ -243,6 +246,7 @@ class MainWindow(QWidget):
         self._dmx_tester.patterns.set_rig(rig, vocabulary)
         self._dmx_tester.scenes.set_rig(rig)
         self._dmx_tester.scenes.set_book(self.app.library.scenes)
+        self._dmx_tester.cues.set_book(self.app.library.scenes)
 
     def _on_binding_edited(self, binding: Binding, change: str):
         self._show_save_problem(self.app.save_binding(binding, change))
@@ -250,10 +254,17 @@ class MainWindow(QWidget):
     def _on_vocabulary_edited(self, vocabulary: Vocabulary, category: str):
         self._show_save_problem(self.app.save_vocabulary(vocabulary, category))
 
-    def _on_book_edited(self, book: SceneBook, change: str):
+    def _on_book_edited(self, tab: QWidget, book: SceneBook, change: str):
+        """The Scenes or Cues tab edited the book: save it; a failure shows in that tab."""
         reason = self.app.save_scenes(book, change)
-        if reason is not None and self._dmx_tester is not None:
-            self._dmx_tester.scenes.show_problem(f"Couldn't save: {reason}")
+        if reason is not None:
+            tab.show_problem(f"Couldn't save: {reason}")
+
+    def _show_playing(self, cue_key: str, scene_name: str):
+        """What the show plays, in the tester's Cues and Scenes tabs."""
+        if self._dmx_tester is not None:
+            self._dmx_tester.cues.show_playing(cue_key, scene_name)
+            self._dmx_tester.scenes.show_playing(scene_name)
 
     def _show_save_problem(self, reason: str | None):
         if reason is not None and self._dmx_tester is not None:
@@ -278,9 +289,12 @@ class MainWindow(QWidget):
             tester.closed.connect(self.app.clear_test_values)
             tester.patterns.binding_edited.connect(self._on_binding_edited)
             tester.patterns.vocabulary_edited.connect(self._on_vocabulary_edited)
-            tester.scenes.book_edited.connect(self._on_book_edited)
+            tester.scenes.book_edited.connect(lambda book, change: self._on_book_edited(tester.scenes, book, change))
+            tester.cues.book_edited.connect(lambda book, change: self._on_book_edited(tester.cues, book, change))
+            tester.cues.blackout_requested.connect(self.app.scene_blackout)
             self._dmx_tester = tester
             self._set_tester_rig(self.app.rig)
+            self._show_playing(*self.app.playing())
         self._dmx_tester.show()
         self._dmx_tester.raise_()
         self._dmx_tester.activateWindow()

@@ -16,6 +16,7 @@ from fakes import udp as fake_udp
 from helpers import artpollreply, dmx_packets, note_ons
 from player_rigs import KEYED, LIT, ONE, SHOW, look, write_show
 from pylzr.app import APP_KEYS, App
+from pylzr.core.app_logger import Tone
 from pylzr.core.cues import KeyCue, ModeCue
 from pylzr.core.safety import EmergencyStop
 from pylzr.dmx import PortAddress
@@ -459,3 +460,62 @@ def test_a_broken_scenes_file_plays_the_starter_book(make_app, caplog):
     app.output.send(KeyCue(46))                              # SPACE: the starter book's Blackout
     app.dmx_out._tick()
     assert app.player.current.name == 'Blackout' and sent() == bytes(512)
+
+
+def test_scene_changed_follows_the_cues(make_app):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.set_control_mode('DMX')
+    changed = capture(app.scene_changed)
+    assert app.playing() == ('', '')
+    app.output.send(ModeCue(2, 0))
+    app.output.send(ModeCue(2, 0))                           # the same cue and scene: nothing new
+    app.output.send(ModeCue(0, 1, dual=True))                # SHOW maps no dual cue: L0H1's Lit, a new cue
+    app.output.send(KeyCue(5))                               # unmapped: the look and the pair hold
+    assert changed == [('L2H0', 'Lit'), ('L0H1D', 'Lit')]
+    app.output.send(KeyCue(17))
+    assert changed[-1] == ('K17', 'Keyed') and len(changed) == 3
+    assert app.playing() == ('K17', 'Keyed')
+
+
+def test_scene_blackout_is_dark_until_the_next_cue(make_app, caplog):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.set_control_mode('DMX')
+    app.output.send(ModeCue(2, 0))
+    app.dmx_out._tick()
+    assert sent()[0] == 255
+    changed = capture(app.scene_changed)
+    with caplog.at_level(logging.INFO, logger='pylzr'):
+        app.scene_blackout()
+    app.dmx_out._tick()
+    assert sent() == bytes(512) and changed == [('', '')] and app.playing() == ('', '')
+    [record] = [r for r in caplog.records if r.getMessage() == 'Scene: blackout']
+    assert record.tone == Tone.MODE
+    app.output.send(ModeCue(2, 0))                           # the same cue as before the blackout: it plays again
+    app.dmx_out._tick()
+    assert sent()[:36] == look(app, LIT) and changed[-1] == ('L2H0', 'Lit')
+
+
+def test_scene_blackout_does_nothing_outside_dmx_mode(make_app):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.player.go(LIT)                                       # as if a scene were playing
+    changed = capture(app.scene_changed)
+    midi = len(fake_rtmidi.sent)
+    app.scene_blackout()
+    assert app.player.current is LIT and changed == [] and len(fake_rtmidi.sent) == midi
+
+
+def test_leaving_dmx_says_dark(make_app):
+    show_folder()
+    app = make_app()
+    app.start()
+    app.set_control_mode('DMX')
+    app.output.send(KeyCue(17))
+    changed = capture(app.scene_changed)
+    app.set_control_mode('MIDI')
+    assert changed == [('', '')] and app.playing() == ('', '')

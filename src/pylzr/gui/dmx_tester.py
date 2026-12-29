@@ -6,6 +6,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from . import style
 from .attribute_tester import AttributeTester
 from .channel_tester import ChannelTester
+from .cues_tab import CuesTab
 from .pattern_library import PatternLibraryTab
 from .scenes_tab import ScenesTab
 
@@ -23,8 +24,11 @@ class DMXTesterWindow(QWidget):
     patterns.set_rig() and save what it emits) and Scenes (make scenes from
     the Attributes tab's looks and try them, `scenes`; give it the patch and
     the book with scenes.set_rig() and scenes.set_book(), and save what it
-    emits). `look_playing` gives the Scenes tab the look the show plays, for
-    trying a keep scene over it.
+    emits) and Cues (which cue plays which scene, what's playing, and
+    Blackout, `cues`; give it the book with cues.set_book(), save what it
+    emits, and tell it what plays with cues.show_playing(); it never
+    overrides the show). `look_playing` gives the Scenes tab the look the
+    show plays, for trying a keep scene over it.
 
     Knows nothing about DMX output: it only reports what the visible tab
     shows. Each tab has a channels_changed(int, list) signal, resend() and
@@ -65,6 +69,8 @@ class DMXTesterWindow(QWidget):
         self._add_tab(self.patterns, 'Patterns')
         self.scenes = ScenesTab(self.attributes, look_playing)
         self._add_tab(self.scenes, 'Scenes')
+        self.cues = CuesTab()
+        self._add_tab(self.cues, 'Cues')
 
         self.resize(self.channels.sizeHint().width() + 24, HEIGHT)
 

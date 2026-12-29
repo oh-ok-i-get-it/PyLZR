@@ -295,6 +295,23 @@ def test_a_scene_change_is_logged(caplog):
     assert (record.levelno, record.getMessage(), record.tone) == (logging.INFO, 'Scene: Red tunnel (L2H0D)', Tone.MODE)
 
 
+def test_the_cue_that_played_the_scene_is_kept():
+    player = started()
+    assert player.cue is None
+    player.on_cue(ModeCue(2, 0))
+    assert player.cue == 'L2H0'
+    player.on_cue(ModeCue(2, 0, dual=True))                  # no scene of its own: Red tunnel, through L2H0
+    assert (player.cue, player.current) == ('L2H0D', RED)
+    player.on_cue(ModeCue(1, 2))                             # no scene: the look holds, and so does the cue
+    assert (player.cue, player.current) == ('L2H0D', RED)
+    player.go(CALM)                                          # not a cue
+    assert (player.cue, player.current) == (None, CALM)
+    player.on_cue(KeyCue(17))
+    assert player.cue == 'K17'
+    player.blackout()
+    assert player.cue is None
+
+
 def test_blackout_is_dark_at_the_next_frame_and_forgets_the_scene():
     player = playing(RED)
     player.blackout()

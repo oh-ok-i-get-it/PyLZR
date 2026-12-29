@@ -53,7 +53,8 @@ class App(QObject):
     Cues from sound mode and the keyboard go through an OutputSwitch to the
     output chosen by Control Mode: MIDI, or DMX (Art-Net). The DMX output
     only sends while DMX is chosen. In DMX mode the scene player (`player`)
-    turns cues into looks through scenes.json, and DMX pulls its frames.
+    turns cues into looks through scenes.json, and DMX pulls its frames;
+    scene_changed says when the cue and scene playing change (playing()).
 
     On an unhandled exception the emergency stop (`safety`, made by main())
     blacks out DMX and, in MIDI mode, sends all notes off and, once per MIDI
@@ -69,6 +70,7 @@ class App(QObject):
     fixtures_changed      = pyqtSignal()                 # library reloaded or a file saved: re-read types/patch/problems
     settings_applied      = pyqtSignal(dict)             # start()/reset_settings(): the APP_KEYS values now in force
     nodes_found           = pyqtSignal(list)             # [NodeChoice] when a search ends
+    scene_changed         = pyqtSignal(str, str)         # the cue key and the scene playing ('' for none): see playing()
 
     def __init__(self, store: SettingsStore | None = None, safety: EmergencyStop | None = None):
         super().__init__()
@@ -106,7 +108,8 @@ class App(QObject):
         self.rig = self.library.rig()
         self.player = ScenePlayer(self.rig, self.library.scenes)
         self.dmx_out.set_frame_source(self.player.frame)
-        self.dmx_out.set_cue_handler(self.player.on_cue)
+        self.dmx_out.set_cue_handler(self._play_cue)
+        self._playing = ('', '')                         # the (cue key, scene name) scene_changed last said
         self.discovery.search_finished.connect(self._on_search_finished)
 
         # Emergency stop: on an unhandled exception, DMX goes dark first, then SoundSwitch gets all notes off and,
@@ -222,6 +225,7 @@ class App(QObject):
             self.dmx_out.clear_test_values()
             self.dmx_out.stop()
             self.player.blackout()                # the next start() sends dark first: the old look never flashes up
+            self._scene_changed()
         self.discovery.set_watching(mode == 'DMX')   # the output asks its node only in DMX mode (P11)
         log.info(f'Control mode: {mode}', extra={'tone': Tone.MUTED})
         self.control_mode_changed.emit(mode)
@@ -341,6 +345,34 @@ class App(QObject):
         if self._apply_fft_window(name):
             self.store.set('analysis/fft_window', name)
 
+    def scene_blackout(self):
+        """In DMX mode, dark from the next frame until the next cue plays a
+        scene (ASSUMPTION(Q50)); in MIDI mode, nothing."""
+        if self.output.active != 'DMX':
+            return
+        self.player.blackout()
+        log.info('Scene: blackout', extra={'tone': Tone.MODE})
+        self._scene_changed()
+
+    def playing(self) -> tuple[str, str]:
+        """(the key of the cue that started the scene playing, its name):
+        ('', '') when dark, '' for the cue when it wasn't started by one."""
+        player = self.player
+        return player.cue or '', player.current.name if player.current is not None else ''
+
+    def _play_cue(self, cue):
+        """DMX's cue handler: the player plays the cue, then the view hears
+        of it if the cue or scene playing changed."""
+        self.player.on_cue(cue)
+        self._scene_changed()
+
+    def _scene_changed(self):
+        """scene_changed, if playing() differs from what it last said."""
+        now = self.playing()
+        if now != self._playing:
+            self._playing = now
+            self.scene_changed.emit(*now)
+
     def set_test_values(self, start: int, values: Sequence[int]):
         self.dmx_out.set_test_values(start, values)
 
@@ -367,6 +399,7 @@ class App(QObject):
         self.rig = self.library.rig()
         self.player.set_rig(self.rig)
         self.player.set_book(self.library.scenes)
+        self._scene_changed()                       # a scene deleted or renamed while playing holds: no change
         self.fixtures_changed.emit()
 
     def save_patch(self, patch: Patch):

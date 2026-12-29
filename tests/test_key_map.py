@@ -1,8 +1,8 @@
 import pytest
 from PyQt5.QtCore import Qt
 
-from pylzr.core.cues import KEY_COUNT, KeyCue
-from pylzr.midi import BLACKOUT_NOTE, KeyboardMapper, key_cue, note_for
+from pylzr.core.cues import KEY_COUNT, SPACE_KEY, KeyCue
+from pylzr.midi import BLACKOUT_NOTE, KEY_NAMES, KeyboardMapper, key_cue, note_for
 
 # Every mapped key in order: its cue is KeyCue(its index); MIDI plays notes from 60 up.
 MAPPED_KEYS = [
@@ -70,6 +70,15 @@ def test_blackout_note_is_space():
 def test_the_key_table_has_one_key_per_cue_slot():
     assert len(MAPPED_KEYS) == KEY_COUNT
     assert [key_cue(int(key)).index for key in MAPPED_KEYS] == list(range(KEY_COUNT))
+
+
+
+def test_key_names_are_the_keys_in_cue_order():
+    assert len(KEY_NAMES) == KEY_COUNT
+    for key in MAPPED_KEYS:
+        cue = key_cue(int(key))
+        assert KEY_NAMES[cue.index] == cue.name
+    assert KEY_NAMES[SPACE_KEY] == 'SPACE' and KEY_NAMES[:3] == ('1', '2', '3') and KEY_NAMES[17] == 't'
 
 
 def test_key_log_line_names_the_key(caplog):

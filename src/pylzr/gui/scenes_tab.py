@@ -129,7 +129,7 @@ class ScenesTab(QWidget):
 
     set_rig() and set_book() give it the patch and the scenes; call them again
     whenever they change, e.g. after saving what it emitted. show_problem()
-    shows why a save failed.
+    shows why a save failed; show_playing() bolds the scene the show plays.
     """
 
     channels_changed = pyqtSignal(int, list)
@@ -150,6 +150,7 @@ class ScenesTab(QWidget):
         self._fade_touched = False
         self._pending: str | None = None                     # saved, waiting for the new book: load it then
         self._deleting: str | None = None                    # deleted, waiting for the new book: clear the form then
+        self._playing = ''                                   # the scene the show plays, bold in the list ('' none)
         self._build()
         self._update()
 
@@ -350,10 +351,24 @@ class ScenesTab(QWidget):
             item.setData(0, Qt.UserRole, scene.name)
             item.setToolTip(3, ', '.join(cues))
             self._list.addTopLevelItem(item)
+            self._bold(item)
         for column in range(3):
             self._list.resizeColumnToContents(column)
         self._list.blockSignals(False)
         self._scenes_card.title.setText(f'SCENES ({len(self._book.scenes)})')
+
+    def show_playing(self, scene_name: str):
+        """The scene the show plays ('' for none): its row is bold."""
+        self._playing = scene_name
+        for i in range(self._list.topLevelItemCount()):
+            self._bold(self._list.topLevelItem(i))
+
+    def _bold(self, item: QTreeWidgetItem):
+        playing = bool(self._playing) and item.data(0, Qt.UserRole).casefold() == self._playing.casefold()
+        for column in range(item.columnCount()):
+            font = item.font(column)
+            font.setBold(playing)
+            item.setFont(column, font)
 
     def _select_in_list(self, name: str | None):
         self._list.blockSignals(True)
@@ -608,6 +623,11 @@ class ScenesTab(QWidget):
 
     def unsupported_text(self) -> str:
         return self._unsupported.text() if not self._unsupported.isHidden() else ''
+
+    def bold_rows(self) -> list[str]:
+        """The names of the list's bold rows."""
+        items = [self._list.topLevelItem(i) for i in range(self._list.topLevelItemCount())]
+        return [item.text(0) for item in items if item.font(0).bold()]
 
     def list_rows(self) -> list[tuple[str, ...]]:
         return [tuple(self._list.topLevelItem(i).text(c) for c in range(4))

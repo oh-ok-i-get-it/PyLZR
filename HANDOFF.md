@@ -5,15 +5,32 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 20 (the cue grid and blackout) is planned, not built.** Plan: `docs/plans/task-20-cue-grid.md`. Expected
-suite: 1913 (1885 + 28). Baseline at `886a701`: 1885 passed (20 Dec 2026).
+**Task 20 (the cue grid and blackout) is built, not committed yet.** Plan (committed as `cb21d47`):
+`docs/plans/task-20-cue-grid.md`. Suite: **1913 passed** (1885 + 28, as planned).
 - A fifth tester tab, **Cues** (Q43 refined: the Scenes tab is full): the 4×4 sound-mode cells with a Dual toggle and
   the 48 keys, each a dropdown saved at once through `App.save_scenes`. Dual cells with none show their plain
-  cell's scene greyed (Q41); keep scenes and the quiet cell (Q45) are marked.
-- Live: `ScenePlayer.cue` (the cue that started the scene) and `App.scene_changed(cue_key, scene_name)`; the
-  playing cell is highlighted (a dual cue in both views), and the Scenes list bolds the playing scene.
-- New Q50, built as an assumption: a Blackout button in the Cues tab, dark until the next cue.
-- `midi/key_map.KEY_NAMES` labels the keys.
+  cell's scene greyed, in brackets (Q41); keep scenes (blue text) and the quiet cell (dashed, Q45) are marked.
+- Live: `ScenePlayer.cue` (the cue that started the scene) and `App.scene_changed(cue_key, scene_name)`, emitted only
+  when the pair changes; `App.playing()` for a tester opened later. The playing cell is outlined green (a mode cue's
+  cell in both views), and the Scenes list bolds the playing scene.
+- New Q50, built as an assumption: a Blackout button in the Cues tab (`App.scene_blackout()`, DMX mode only), dark
+  until the next cue.
+- `midi.KEY_NAMES` labels the keys.
+
+Results (Task 20):
+- `pytest -q`: 1913 passed, three runs in a row (21.5 s each), with `PYTHONDONTWRITEBYTECODE=1`. `ruff check .`:
+  clean. `tests/golden/` unchanged.
+- **Beyond the plan:** the keys are in **three columns of 16**, not four of 12. At the tester's width (664 px), four
+  columns didn't fit at all at first (the dropdowns' minimum made the page 736 px wide, cutting off the right-hand
+  column); shrunk to fit, each dropdown was about 100 px and most scene names were cut short. Three columns give
+  about 150 px, as wide as the mode cells; the tab scrolls about 200 px. The plan and the design note say so. Also a
+  "Keys play while Sound Mode is off" note on the Keys card, and the quiet cell's tooltip has no "(Q45)" (no
+  question numbers in the UI).
+- Screenshots (plan §7.3, offscreen at 660 px, `scratchpad/shots20.py`): plain, dual (greyed fallbacks, the quiet
+  cell disabled), a playing mode cell and key cell, keep cells in blue; checked by eye.
+- Regression table (plan §7.4, `scratchpad/regress20.py`): all 13 rows caught. Every file was restored byte for
+  byte (`git diff --stat` identical before and after).
+- **Hardware check (plan §7.5, with Tasks 17–19's): not run yet.** Nothing here drove a real laser, node or MIDI port.
 
 **Task 19 (the Scenes tab) is committed as `886a701`.** Plan (committed as `50c9acb`):
 `docs/plans/task-19-scenes-tab.md`. Suite: **1885 passed** (1843 + 42, as planned).
@@ -575,8 +592,9 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 18 plan (`docs/plans/task-18-fades.md`), then build it. Task 17's hardware check is still to be
-recorded.
+Review Task 20's build and commit it; then plan Task 21 (docs and v0.7.0, `PLAN.md`). The hardware check for Tasks
+17–20 is still to be recorded: map a key in the Cues tab and press it, watch the grid follow sound mode, and press
+Blackout during a show (Task 20 plan §7.5).
 Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);

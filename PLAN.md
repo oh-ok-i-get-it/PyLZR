@@ -26,9 +26,10 @@ app working:
 | 21 | 6 | README, `docs/fixtures.md`, v0.7.0 | docs |
 
 Open questions continue the global numbering: D3's design questions are Q40–Q45 (its Q1–Q6). New since: Q46 (how
-"dark" is written), Q47 (what a `keep` scene keeps after a blackout) and Q48 (a key on one side of a fade). Q42 is
-decided: `keep` per scene. Q45 is decided: a stall plays the quiet cue's scene. The others are built as the most
-reversible option and marked `# ASSUMPTION(Q<n>)`. The table is in the design note.
+"dark" is written), Q47 (what a `keep` scene keeps after a blackout), Q48 (a key on one side of a fade), Q49 (Try over
+the look playing) and Q50 (Blackout, dark until the next cue). Q42 is decided: `keep` per scene. Q45 is decided: a
+stall plays the quiet cue's scene. The others are built as the most reversible option and marked
+`# ASSUMPTION(Q<n>)`. The table is in the design note.
 
 Every task ends with:
 - `pytest -q` three runs in a row. Counts: 1658 at the start, 1732 after Task 15, 1797 after Task 16, 1816 after
@@ -279,7 +280,7 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ---
 
-## Task 20 — The cue grid and blackout (D3 step 5, part 2) [careful]
+## Task 20 — The cue grid and blackout (D3 step 5, part 2) [careful] — DONE (1913 tests)
 
 - Design: `docs/design/d3-scenes.md` (GUI).
 - In-depth plan: `docs/plans/task-20-cue-grid.md`.
@@ -294,8 +295,8 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
   tab), `gui/main_window.py`, `gui/style.py` (cell marks), README, `docs/fixtures.md` §9.
 
 **Change:**
-- A Cues tab: the 4×4 sound-mode cells (LOW × HIGH) with a **Dual** toggle, and the 48 keys, each a dropdown picking a
-  scene or none, saved at once (`book_edited` → `App.save_scenes`).
+- A Cues tab: the 4×4 sound-mode cells (LOW × HIGH) with a **Dual** toggle, and the 48 keys (built in three columns,
+  see the design note), each a dropdown picking a scene or none, saved at once (`book_edited` → `App.save_scenes`).
   - A dual cell with none shows its plain cell's scene greyed (Q41).
   - Cells playing a `keep` scene are marked, so changes on top stand out from whole looks.
   - The quiet cell is marked "also plays on an audio stall" (Q45), and has no dual variant.
