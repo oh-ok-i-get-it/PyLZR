@@ -5,14 +5,31 @@
 Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
 Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 21 (docs and v0.7.0) is planned, not built.** Plan: `docs/plans/task-21-docs-v070.md`. Expected suite: 1914
-(1913 + 1). Baseline at `5170e58`: 1913 passed (28 Dec 2026).
-- The README's scene docs exist (Tasks 17–20). Left: version 0.7.0, a Features bullet, `show/` in Project Structure,
-  a "Your first show" list, four stale Usage lines, and Q28-rule fixes to the Creator's Commentary (the MIDI
-  recommendation stays: plan 9.1).
-- The design note's Interfaces caught up with the code, migration step 6, "As built"; ROADMAP: D3 prep and D3 done;
-  AUDIT P4 and I10 get `a92b202`.
-- One new test: `docs/fixtures.md` §9's keyboard slot table against `midi.KEY_NAMES`.
+**Task 21 (docs and v0.7.0) is built, not committed yet. With it D3 is done: the branch is v0.7.0.** Plan
+(committed as `022e79e`): `docs/plans/task-21-docs-v070.md`. Suite: **1914 passed** (1913 + 1, as planned).
+- README: version 0.7.0; a "Scenes in DMX mode" Features bullet; `show/` in Project Structure; a "Your first show"
+  list at the top of the Scenes part (patch, tag, make scenes, map cues, Sound Mode on in DMX mode), linking the
+  sections; the Usage lines for Sound Mode, keys, Saved Settings and DMX Late; Creator's Commentary under Q28's rule
+  (a v0.7.0 bullet; "DMX mode can't play scenes yet" and the Scenes bullet gone; the MIDI recommendation kept, plan
+  9.1).
+- Version 0.7.0 in `pyproject.toml`, README and `uv.lock` (`uv lock --offline`: one line; `uv lock --check
+  --offline` passes). The local `.venv` was synced (`uv sync --offline --inexact`): `pylzr.__version__` says 0.7.0.
+- `docs/design/d3-scenes.md`: Interfaces in line with the code (`render_look`; `ScenePlayer.cue`, `rig`, `book`; an
+  App block; the cue handler `App._play_cue`; `resend_cue` on entering DMX), migration step 6 built, an "As built"
+  paragraph, the hardware line.
+- ROADMAP: D3 prep and D3 under Done (v0.7.0); D3's hardware check under Open checks; Next starts at D4; Folders
+  names `scenes.json`. AUDIT: P4 and I10 get `a92b202`.
+- `tests/test_docs.py`: `test_the_key_slot_table_matches_the_keyboard`.
+
+Results (Task 21):
+- `pytest -q`: 1914 passed, three runs in a row (22.7 s each), with `PYTHONDONTWRITEBYTECODE=1`. `ruff check .`:
+  clean. `tests/golden/` unchanged.
+- Regression table (plan §8.4, `scratchpad/regress21.py`): all 5 rows caught; every file restored byte for byte.
+- By hand: all 21 in-page links in the README land on a heading (checked against GitHub's heading slugs); the grep
+  of plan §8.5 finds only history and the v0.6.0 rows.
+- Line endings: the working tree mixes them (`README.md`, `docs/AUDIT.md`, `pyproject.toml`, `uv.lock` and
+  `tests/test_docs.py` are LF; most other files CRLF; the index is LF throughout). Every edit kept each file's own.
+- **Hardware check (D3, Tasks 17–20): not run yet.** Nothing here drove a real laser, node or MIDI port.
 
 **Task 20 (the cue grid and blackout) is committed as `5170e58`.** Plan (committed as `cb21d47`):
 `docs/plans/task-20-cue-grid.md`. Suite: **1913 passed** (1885 + 28, as planned).
@@ -601,9 +618,13 @@ Results (Task 3):
 
 ## Next task
 
-Review the Task 21 plan (`docs/plans/task-21-docs-v070.md`), then build it. The hardware check for Tasks
-17–20 is still to be recorded: map a key in the Cues tab and press it, watch the grid follow sound mode, and press
-Blackout during a show (Task 20 plan §7.5).
+Review Task 21's build and commit it. D3 is then done: merging `hayden/scenes` into `main` as v0.7.0 is your call
+(and a tag, if you want one). Then D4 (`docs/design/d4-dynamic-sound-mode.md`): benchmarks (I8) first.
+The D3 hardware check is still to be recorded (ROADMAP, Open checks): two Gruolins and a cue grid of four scenes,
+fades, the tester overriding, Blackout from the Cues tab and SPACE, a key mapped in the grid, the grid following
+sound mode.
+Still open from D3: Q41, Q43, Q44, Q46, Q47, Q48, Q49, Q50, each built as its assumption
+(`docs/design/d3-scenes.md`, Open questions).
 Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);

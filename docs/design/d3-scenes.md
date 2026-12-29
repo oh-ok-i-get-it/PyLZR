@@ -133,6 +133,9 @@ def prepare_scene(rig: Rig, scene: Scene | None, shown: Look | None = None) -> P
                                                  # pure; merged over `shown` as scene.keep says; None: every fixture dark
 def blend(renderer: Renderer, start: State | None, target: State | None, p: float) -> State | None
                                                  # pure; p of the way in attribute space (numbers move, the rest switches)
+def render_look(rig: Rig, look: Look) -> dict[int, int]
+                                                 # {channel: value}; a None state is the fixture's footprint at 0.
+                                                 # What the player sends, and what the Scenes tab's Try sends
 
 class ScenePlayer:
     def __init__(self, rig: Rig, book: SceneBook)
@@ -150,6 +153,20 @@ class ScenePlayer:
     def displayed(self) -> Look                  # the look on the laser: the states of the last frame sent
     @property
     def fading(self) -> bool
+    @property
+    def cue(self) -> str | None                  # the key of the cue that started the scene playing ('L2H0D' for a
+                                                 # dual cue playing its plain cue's scene); None when dark, or after
+                                                 # a go() that wasn't a cue
+    @property
+    def rig(self) -> Rig; def book(self) -> SceneBook
+
+# src/pylzr/app.py
+class App(QObject):
+    player: ScenePlayer; rig: Rig                # one rig per fixtures refresh, shared with the Fixtures list and tester
+    scene_changed = pyqtSignal(str, str)         # (cue key, scene name), '' for none; only when the pair changes
+    def playing(self) -> tuple[str, str]         # that pair now, for a view opened later
+    def save_scenes(self, book: SceneBook, change: str) -> str | None   # writes scenes.json; the reason if it can't
+    def scene_blackout(self) -> None             # DMX mode only: player.blackout(), dark until the next cue (Q50)
 ```
 
 The file's JSON form (written by `to_json`, read by `load_scenes`):
@@ -179,11 +196,13 @@ What the file checks and what the player checks:
 blackout sends.
 
 **Ownership:**
-- `App` creates the player, installs `player.frame` as the DMX frame source and `player.on_cue` as the DMX cue handler
-  (`DMXOutput.set_frame_source`, `set_cue_handler`), and calls `set_rig`/`set_book` in `_fixtures_changed`.
-- On leaving DMX mode, `App` calls `player.blackout()`.
-- On entering DMX mode with sound mode on, `App` resets sound mode, so the current mode's cue goes out again at the
-  next averaging window.
+- `App` creates the player, installs `player.frame` as the DMX frame source and `App._play_cue` as the DMX cue
+  handler (`DMXOutput.set_frame_source`, `set_cue_handler`), and calls `set_rig`/`set_book` in `_fixtures_changed`.
+  `_play_cue` is `player.on_cue`, then `scene_changed` if the cue or scene playing changed.
+- On leaving DMX mode, `App` calls `player.blackout()`, and says Dark (`scene_changed('', '')`) if a scene was
+  playing.
+- On entering DMX mode, `App` calls `AudioEngine.resend_cue()` after `dmx_out.start()`: with sound mode on, the
+  current cue's scene plays at once (an audio stall included).
 
 **GUI:**
 - A Scenes tab in the tester window (Q43). It captures the Attributes tab's state as a scene (for `*` or one
@@ -266,7 +285,22 @@ After D4 moves cues to the analysis thread, `on_cue` must become a queued call o
    - the cue grid and the Blackout button, PLAN Task 20. **Built** as planned in `docs/plans/task-20-cue-grid.md`:
      `gui/cues_tab.py` (the mode grid with Dual, the keys, the marks, Playing, Blackout), `ScenePlayer.cue`,
      `App.scene_changed` / `playing()` / `scene_blackout()`, `ScenesTab.show_playing`, `midi.KEY_NAMES`.
-6. README section; v0.7.0. PLAN Task 21.
+6. README section; v0.7.0. PLAN Task 21. **Built** as planned in `docs/plans/task-21-docs-v070.md`: the README's
+   scene docs (written in Tasks 17–20) gained a "Your first show" list, a Features bullet, `show/` in Project
+   Structure and fixed Usage lines; version 0.7.0; this note's Interfaces brought in line with the code; ROADMAP and
+   AUDIT; a test that `docs/fixtures.md`'s keyboard slot table is the keyboard's.
+
+As built (Tasks 15–21): D3 was built in the six steps above, each its own commit after its own plan, the suite green
+after each (1658 tests at the start, 1914 at the end). Where the end state differs from this note as first written,
+the "Updated …" lists at the top say so. The main ones:
+- keep modes (Q42), so a scene is a whole look or a change on top of the look playing;
+- fades start from the look on the laser (`displayed`), and dark cuts both ways;
+- a dual cue with no scene plays its plain cue's (Q41), and the grid shows that greyed;
+- the cue grid has a tab of its own, Cues (Q43 refined), with the keys in three columns;
+- Blackout is a button, dark until the next cue (Q50);
+- entering DMX mode resends the current cue rather than resetting sound mode.
+
+Still built as assumptions, for you to decide: Q41, Q43, Q44, Q46, Q47, Q48, Q49, Q50 (the table below).
 
 ## Tests
 CI:
@@ -276,8 +310,8 @@ CI:
   channels go to 0;
 - window tests: a `ModeCue` in DMX mode changes the frame, and in MIDI mode changes nothing.
 
-Hardware: two Gruolins, a cue grid of four scenes, fades look right, the tester still overrides, blackout from the
-keyboard.
+Hardware: two Gruolins, a cue grid of four scenes, fades look right, the tester still overrides, Blackout from the
+Cues tab, and SPACE (the starter book's Blackout scene).
 
 ## Dependencies
 Cue abstraction (cue keys), app object (ownership), frame clock (source + time). The safety phase's stop handles

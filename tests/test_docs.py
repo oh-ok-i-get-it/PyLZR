@@ -1,6 +1,6 @@
 """The docs stay true to the code: one version everywhere, the examples in
-docs/fixtures.md load with the real loaders, and relative links lead to
-files that exist."""
+docs/fixtures.md load with the real loaders, its keyboard slot table is the
+keyboard's, and relative links lead to files that exist."""
 
 import json
 import re
@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from pylzr.core.cues import KEY_COUNT
 from pylzr.fixtures import CORE, Renderer, Vocabulary, load_binding, load_patch, load_scenes
+from pylzr.midi import KEY_NAMES
 from shipped import renderer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +21,8 @@ JSON_BLOCK = re.compile(r'^```json\n(.*?)^```', re.M | re.S)
 EXAMPLE = re.compile(r'^<!-- example: (\w+) -->\n```json\n(.*?)^```', re.M | re.S)
 FENCE = re.compile(r'^```.*?^```', re.M | re.S)
 LINK = re.compile(r'\]\(([^)\s]+)\)')
+SLOT_ROW = re.compile(r'^\| (`K\d+`[^|]*) \| ([^|]*) \|$', re.M)
+SLOT_KEY = re.compile(r'`([^`]+)`|(?<!\S)(TAB|SPACE|ENTER)\b')        # keys in backticks, or the named ones bare
 
 
 def read(path: Path) -> str:
@@ -70,6 +74,22 @@ def test_every_core_attribute_is_documented():
     text = read(FIXTURES_DOC)
     missing = [name for name in CORE if not re.search(rf'^\| `{name}` \|', text, re.M)]
     assert missing == []
+
+
+def test_the_key_slot_table_matches_the_keyboard():
+    text = read(FIXTURES_DOC)
+    table = text[text.index("The keyboard's slots:"):text.index('**Before you save')]
+    slots: list[int] = []
+    keys: list[str] = []
+    for first, second in SLOT_ROW.findall(table):
+        numbers = [int(n) for n in re.findall(r'`K(\d+)`', first)]
+        row = list(range(numbers[0], numbers[1] + 1)) if '–' in first else numbers     # `K0`–`K11`, or `K46`, `K47`
+        names = [quoted or bare for quoted, bare in SLOT_KEY.findall(second)]
+        assert len(names) == len(row), first
+        slots += row
+        keys += names
+    assert slots == list(range(KEY_COUNT))
+    assert keys == list(KEY_NAMES)
 
 
 # ── Links ────────────────────────────────────────────────────────────────

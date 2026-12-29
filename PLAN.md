@@ -315,7 +315,7 @@ tester still overrides, unplugging the audio plays the quiet look. The full list
 
 ---
 
-## Task 21 — Docs and v0.7.0 (D3 step 6) [mechanical]
+## Task 21 — Docs and v0.7.0 (D3 step 6) [mechanical] — DONE (1914 tests)
 
 - Design: `docs/design/d3-scenes.md` (Migration step 6; "As built").
 - In-depth plan: `docs/plans/task-21-docs-v070.md`.
