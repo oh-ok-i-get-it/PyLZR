@@ -2,12 +2,266 @@
 
 ## Current state
 
-Branch `hayden/scenes-prep-refactors`, from `main` at `f5f4232`. That is PR #20 merged: `hayden/components-pt3`, v0.6.0
-(D2 and D2.5, Tasks 1–11). Task 11 was committed as `78752e2`. The D3 prep plan was committed as `54c6321`, and the
-Task 13 plan as `91b9631`.
+Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
+Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
 
-**Task 14 (the pull-model frame clock, I4) is built, not committed.** Its plan was committed as `da558bc`
-(`docs/plans/task-14-frame-clock.md`). Suite: 1658 passed (1621 + 37, as planned). With it, D3 prep is done.
+**Task 21 (docs and v0.7.0) is built, not committed yet. With it D3 is done: the branch is v0.7.0.** Plan
+(committed as `022e79e`): `docs/plans/task-21-docs-v070.md`. Suite: **1914 passed** (1913 + 1, as planned).
+- README: version 0.7.0; a "Scenes in DMX mode" Features bullet; `show/` in Project Structure; a "Your first show"
+  list at the top of the Scenes part (patch, tag, make scenes, map cues, Sound Mode on in DMX mode), linking the
+  sections; the Usage lines for Sound Mode, keys, Saved Settings and DMX Late; Creator's Commentary under Q28's rule
+  (a v0.7.0 bullet; "DMX mode can't play scenes yet" and the Scenes bullet gone; the MIDI recommendation kept, plan
+  9.1).
+- Version 0.7.0 in `pyproject.toml`, README and `uv.lock` (`uv lock --offline`: one line; `uv lock --check
+  --offline` passes). The local `.venv` was synced (`uv sync --offline --inexact`): `pylzr.__version__` says 0.7.0.
+- `docs/design/d3-scenes.md`: Interfaces in line with the code (`render_look`; `ScenePlayer.cue`, `rig`, `book`; an
+  App block; the cue handler `App._play_cue`; `resend_cue` on entering DMX), migration step 6 built, an "As built"
+  paragraph, the hardware line.
+- ROADMAP: D3 prep and D3 under Done (v0.7.0); D3's hardware check under Open checks; Next starts at D4; Folders
+  names `scenes.json`. AUDIT: P4 and I10 get `a92b202`.
+- `tests/test_docs.py`: `test_the_key_slot_table_matches_the_keyboard`.
+
+Results (Task 21):
+- `pytest -q`: 1914 passed, three runs in a row (22.7 s each), with `PYTHONDONTWRITEBYTECODE=1`. `ruff check .`:
+  clean. `tests/golden/` unchanged.
+- Regression table (plan §8.4, `scratchpad/regress21.py`): all 5 rows caught; every file restored byte for byte.
+- By hand: all 21 in-page links in the README land on a heading (checked against GitHub's heading slugs); the grep
+  of plan §8.5 finds only history and the v0.6.0 rows.
+- Line endings: the working tree mixes them (`README.md`, `docs/AUDIT.md`, `pyproject.toml`, `uv.lock` and
+  `tests/test_docs.py` are LF; most other files CRLF; the index is LF throughout). Every edit kept each file's own.
+- **Hardware check (D3, Tasks 17–20): not run yet.** Nothing here drove a real laser, node or MIDI port.
+
+**Task 20 (the cue grid and blackout) is committed as `5170e58`.** Plan (committed as `cb21d47`):
+`docs/plans/task-20-cue-grid.md`. Suite: **1913 passed** (1885 + 28, as planned).
+- A fifth tester tab, **Cues** (Q43 refined: the Scenes tab is full): the 4×4 sound-mode cells with a Dual toggle and
+  the 48 keys, each a dropdown saved at once through `App.save_scenes`. Dual cells with none show their plain
+  cell's scene greyed, in brackets (Q41); keep scenes (blue text) and the quiet cell (dashed, Q45) are marked.
+- Live: `ScenePlayer.cue` (the cue that started the scene) and `App.scene_changed(cue_key, scene_name)`, emitted only
+  when the pair changes; `App.playing()` for a tester opened later. The playing cell is outlined green (a mode cue's
+  cell in both views), and the Scenes list bolds the playing scene.
+- New Q50, built as an assumption: a Blackout button in the Cues tab (`App.scene_blackout()`, DMX mode only), dark
+  until the next cue.
+- `midi.KEY_NAMES` labels the keys.
+
+Results (Task 20):
+- `pytest -q`: 1913 passed, three runs in a row (21.5 s each), with `PYTHONDONTWRITEBYTECODE=1`. `ruff check .`:
+  clean. `tests/golden/` unchanged.
+- **Beyond the plan:** the keys are in **three columns of 16**, not four of 12. At the tester's width (664 px), four
+  columns didn't fit at all at first (the dropdowns' minimum made the page 736 px wide, cutting off the right-hand
+  column); shrunk to fit, each dropdown was about 100 px and most scene names were cut short. Three columns give
+  about 150 px, as wide as the mode cells; the tab scrolls about 200 px. The plan and the design note say so. Also a
+  "Keys play while Sound Mode is off" note on the Keys card, and the quiet cell's tooltip has no "(Q45)" (no
+  question numbers in the UI).
+- Screenshots (plan §7.3, offscreen at 660 px, `scratchpad/shots20.py`): plain, dual (greyed fallbacks, the quiet
+  cell disabled), a playing mode cell and key cell, keep cells in blue; checked by eye.
+- Regression table (plan §7.4, `scratchpad/regress20.py`): all 13 rows caught. Every file was restored byte for
+  byte (`git diff --stat` identical before and after).
+- **Hardware check (plan §7.5, with Tasks 17–19's): not run yet.** Nothing here drove a real laser, node or MIDI port.
+
+**Task 19 (the Scenes tab) is committed as `886a701`.** Plan (committed as `50c9acb`):
+`docs/plans/task-19-scenes-tab.md`. Suite: **1885 passed** (1843 + 42, as planned).
+- A fourth tester tab, Scenes: a scene list and a form (name with a suggestion, fade, keep), Capture from the
+  Attributes tab (for `*` or one fixture), then trim (Remove a key, a layer or a target), Save / Save changes (a new
+  name renames), Delete (asks first), and Try.
+- Try sends the scene as one override span over every usable fixture (gaps at 0), rendered as the player would
+  (`render_look`, new in `show/`, shared with `ScenePlayer.frame`). Off, the tab clears the override and the show
+  plays.
+- New Q49, built as an assumption: Try shows a `keep` scene over the look the player shows now.
+- `App.save_scenes(book, change)` saves, logs and refreshes the player and the tab. Mapping scenes to cues stays by
+  hand until Task 20's grid.
+
+Results (Task 19):
+- `pytest -q`: 1885 passed, three runs in a row (80.7 s, 81.2 s, 69.6 s: the machine was busy all session, every
+  test about three times slower than usual, none slow on its own), with `PYTHONDONTWRITEBYTECODE=1`. `ruff check .`:
+  clean. `tests/golden/` unchanged.
+- **A flaky Task 18 test, found here and fixed:** one early run failed once and then passed eight times. Stressing
+  the suspect, `test_a_fade_stays_inside_the_source_budget` (real clock, worst frame against the 10 ms budget),
+  gave 19 failures in 300 on the busy machine: a pause by the OS lands on one frame. It now times each pull itself
+  and checks the median against a tenth of the budget: 0 failures in 300, and it still fails when the player sleeps
+  2 ms a frame.
+- **Beyond the plan:** `style.py` gives `QDoubleSpinBox` the input style (`QSpinBox` rules didn't reach it). The
+  tab's list is a fixed 104 px (about four scenes; it scrolls) and the contents tree takes the room left, so the
+  whole form shows at the window's 660 px; the screenshots (plan §7.3) showed the buttons below the fold before.
+- Tests made stronger by the regression table: #14 also removes a three-key layer (the one-key layers couldn't tell
+  "drop the first key" from "drop the layer"); #9's first capture has a colour the last lacks (so a merge shows);
+  #36 also pins dark fixtures to an all-0 footprint (the player uses `render_look`, so comparing the two alone proves
+  nothing).
+- Regression table (plan §7.4, `scratchpad/regress19.py`): all 14 rows caught after the #14 fix. Every file was
+  restored byte for byte (`git diff --stat` identical before and after) and its `__pycache__` cleared.
+- **Hardware check (plan §7.5, with Tasks 17–18's): not run yet.** Nothing here drove a real laser, node or MIDI port.
+
+**Task 18 (fades) is committed as `4ac7d06`.** Plan (committed as `d0f6a60`): `docs/plans/task-18-fades.md`.
+Suite: **1843 passed** (1816 + 27; the plan said 26 and 1842, but its table has 22 rows of pure tests, not 21: the
+plan is corrected).
+- A scene's `fade` plays: numbers (and numeric extras) move in a straight line on `FrameTime.seconds`; options,
+  patterns, power and the rest switch at the start; dark cuts both ways. In attribute space, rendered every frame.
+- A fade starts from the look on the laser (new `ScenePlayer.displayed`, the states of the last frame sent), not from
+  `shown` (the target keep modes merge over).
+- New Q48, built as an assumption: a key on only one side of a fade switches at the start.
+- The scene playing doesn't restart its fade on a second `go()`; `set_rig`/`set_book` keep a running fade's timing.
+- Only `show/player.py`, its tests and the docs change; a new golden file `tests/golden/scenes_fade.json`.
+
+Results (Task 18):
+- `pytest -q`: 1843 passed, three runs in a row (16.80 s, 17.64 s, 18.48 s), with `PYTHONDONTWRITEBYTECODE=1`.
+  `ruff check .`: clean. `tests/golden/`: `scenes_cut.json` unchanged; `scenes_fade.json` new, checked by hand (plan
+  §7.3): step 3 has Glide's colour with Red scan's size and scan speed; step 4's size channel is exactly halfway (153
+  between 102 and 204); Laser R's `pos_x@b` (only in the start) is at the centre, 128, from step 3 on (Q48); step 10 is
+  white with step 9's size; step 12 equals Flash over Glide rendered directly; step 14 is all 0.
+- **One small addition beyond the plan:** `go()` starts no fade when nothing is lit on the laser or the target lights
+  nothing, so the first scene, a scene after a blackout and a fade to Blackout are plain cuts and `fading` stays False
+  (the plan's "dark cuts both ways", made exact; #14, #15 and #17 check `fading` too).
+- Two test fixes on the first run, not player bugs: the Gruolin's size channel goes up as the size goes down (the DMX
+  test now checks a steady move either way), and `start()` emits `frame_overrun(0)` by design (the budget test expects
+  just that one).
+- Speed (measured, not a test): a fade frame for two Gruolins takes 0.10 ms (best of 5 × 1000), against the 10 ms
+  budget; the plan estimated 0.08 ms.
+- Regression table (plan §7.5, `scratchpad/regress18.py`): all 14 rows caught. Breaks inside `blend` are caught by the
+  `blend` tests, the golden file and the tests that check numbers directly (#10, #12, #21, the DMX glide), not by #7,
+  whose expected frames use `blend` itself. Every file was restored byte for byte (`git diff --stat` identical before
+  and after) and its `__pycache__` cleared.
+- **Hardware check (plan §7.6, with Task 17's): not run yet.** Nothing here drove a real laser, node or MIDI port.
+
+**Task 17 (playback in the app) is committed as `a92b202`.** Its hardware check (plan §7.6) isn't recorded here
+yet: please add what you saw (or run it with Task 18's, plan §7.6). Plan (committed as `415c10d`):
+`docs/plans/task-17-playback-in-the-app.md`. Suite: **1816 passed** (1797 + 19, as planned).
+- **Q45 decided (20 Dec 2026): an audio stall in DMX mode plays the quiet cue's scene**, through the cue map (no new
+  code). With the starter book that is Blackout.
+- `App.player`, installed as DMX's frame source and cue handler, told about every fixture change.
+- Leaving DMX mode blacks the player out; that also makes DMX resume dark after an emergency stop.
+- Entering DMX mode calls a new `AudioEngine.resend_cue()` after `start()`: with sound mode on, the current cue's
+  scene plays at once. PLAN said `sound_mode.reset()`, which waits a window and, during a stall, never plays the quiet
+  scene. The design note and PLAN are fixed.
+- `DMXOutput.send`'s debug line names "not sending" instead of "no scene player yet".
+- README gets a Scenes section in DMX Output. Then the hardware check (plan §7.6), yours.
+
+Results (Task 17):
+- `pytest -q`: 1816 passed, three runs in a row (16.17 s, 16.06 s, 15.94 s), with `PYTHONDONTWRITEBYTECODE=1`.
+  `ruff check .`: clean. `tests/golden/` unchanged.
+- **Deviation, found by the suite:** the plan had the player build its own rig. The first full run failed
+  `test_each_fixtures_refresh_builds_one_rig` (audit I10: one `library.rig()` per refresh). Fixed on the first try:
+  `App.rig` is built once in `_build` and in each `_fixtures_changed`, and the player, the Fixtures list
+  (`MainWindow._show_fixtures`) and the tester (`_open_dmx_tester`) all use it. So `gui/main_window.py` changed too
+  (two lines), and I10's audit row says where the rig lives now. The plan's §9 and §3 are corrected.
+- Only `app.py` wires the player (`set_frame_source`, `set_cue_handler`); nothing else in `src/` does.
+- Startup cost (measured, not a test): `library.rig()` plus `ScenePlayer(…)` on a two-laser patch took about
+  0.002 ms (renderers are cached by the library).
+- Regression table (plan §7.5, `scratchpad/regress17.py`): all 12 rows caught (the plan's 11, plus "the window builds
+  its own rig again"). Every file was restored byte for byte (`git diff --stat` identical before and after) and its
+  `__pycache__` cleared.
+- Small additions beyond the plan: the README's Scenes part has a laser-safety note (a scene lights the lasers the
+  moment its cue comes), and #14 also checks that closing the tester brings the scene back.
+- **Hardware check (plan §7.6): not run yet.** Nothing here drove a real laser, node or MIDI port.
+
+**Task 16 (the scene player, cuts only, with keep modes) is committed as `38944d1`.** Plan (committed as
+`4460d72`): `docs/plans/task-16-scene-player.md`. Suite: **1797 passed** (1732 + 65, as planned).
+- **Q42 decided (17 Dec 2026): keep modes, per scene.** `Scene.keep` is `nothing` (default: a whole look), `layers`
+  (untouched layers and unset whole-fixture settings keep what they show) or `everything` (every unset key keeps).
+  A small follow-up to Task 15's `scenes.py`, file format (written only when not `nothing`) and `docs/fixtures.md` §9.
+- A new pure package `show/`:
+  - `prepare_scene(rig, scene, shown) → Prepared`: the scene merged over the look shown, as `keep` says; content a
+    fixture can't use (keys, options, extras with a bad value) is dropped, and the scene's own is listed;
+  - `ScenePlayer`: starts dark; keeps the look shown and the look each scene went over; `go`/`on_cue`/`blackout`
+    prepare; `frame(t)` renders only after a change; stale channels go to 0 once.
+- A new golden file, `tests/golden/scenes_cut.json`.
+- New question Q47, built as an assumption: a `keep` scene after a blackout keeps nothing. The design note gained the
+  planning fixes (its "Updated 17 Dec 2026" list), and PLAN Tasks 18–20 note what keep modes mean for them.
+- Found while checking the baseline: `pytest -q` at `a39d696` gave 2 failures in `test_library.py` (`save_scenes`).
+  The cause was a stale `fixtures/__pycache__/library.cpython-312.pyc` left by Task 15's regression script. Its
+  break (`self.folder / SCENES_FILE`) is the same length as the real line (`self._target(SCENES_FILE)`), and the
+  restore landed in the same second, so Python kept the cached bytecode. The committed code is right. Deleting that
+  cache file gives 1732 passed. From Task 16 on, the regression scripts run with `PYTHONDONTWRITEBYTECODE=1` and clear
+  the touched package's `__pycache__` after each restore. **Another working copy that ran `regress15.py` may have the
+  same stale file.**
+
+Results (Task 16):
+- `pytest -q`: 1797 passed, three runs in a row (15.53 s, 15.54 s, 16.20 s), with `PYTHONDONTWRITEBYTECODE=1`.
+  `ruff check .`: clean. `tests/golden/`: only `scenes_cut.json` new; the old files unchanged.
+- The new golden file was checked by hand (plan §7.3):
+  - steps 1, 11 and 13 are all 0, and so are step 16's channels 1–72;
+  - in step 3 the two lasers differ only in channel 8 (colour a: red 8, blue 24) and channel 23 (`pos_x@b`: 128,
+    115);
+  - power is 255, the pattern 64/15, and size 0.6 gives 102, as `gruolin_renders.json`'s inverted size channel
+    (half 128) and the binding's colours give;
+  - step 5 keeps channels 1–19 of step 3, and layer b is pattern 0/6 in blue, with Laser R's position back at 128;
+  - step 6 differs from step 5 only in channels 8 and 25 (white, 4);
+  - step 14's power is 0;
+  - step 16's EL-400 run has 9 values, and step 18 has nothing on 1–72.
+- Nothing in `src/` outside `show/` imports the player.
+- Speed (1000 runs each, measured, not a test): the frame after a `go()` on two Gruolins took 0.065 ms; preparing
+  All white over Red tunnel took 0.016 ms.
+- Regression table (plan §7.6, `scratchpad/regress16.py`): all 28 rows caught, each failing its named tests. Every
+  file was restored byte for byte and its `__pycache__` cleared. One row first showed as missed: the script's
+  regex cut the test id `[dual falls back]` at its first space. Rerun with a fixed match, it was caught.
+- Manual check: none (nothing plays the player until Task 17).
+- Deviations from the plan:
+  - the shared rigs and `BOOK` live in a new `tests/player_rigs.py`, used by both `test_player.py` and
+    `test_player_golden.py` (the plan put them in `test_player.py`);
+  - the architecture tests share a `heavy_modules_loaded(package)` helper, which the fixtures test now uses too;
+  - two tests check a little more than their rows: #7 also checks the order of `unsupported` (rig order, then
+    unknown targets), and #47 checks the power channels in the frame (Laser R kept power on; Laser N has none).
+
+**Task 15 (the scene file, `scenes.json`) is committed as `a39d696`.** Plan: `docs/plans/task-15-scene-file.md`.
+Suite: 1732 passed (1658 + 74, as planned).
+
+What changed (Task 15), as in the plan's §2:
+- New `fixtures/scenes.py` (pure):
+  - the cue keys (`cue_key`, `parse_cue_key`, `CUE_KEYS`: 79, canonical order);
+  - `Scene` (name, `states` by target, `fade` 0–60 s; core values checked, extras by form; `state_for`);
+  - `SceneBook` (unique names, cues in `CUE_KEYS` order in the scenes' spelling, `for_cue` with the dual fallback
+    ASSUMPTION(Q41), `with_scene`/`without`/`with_cue`);
+  - `load_scenes`/`read_scenes`/`write_scenes`;
+  - `STARTER` (ASSUMPTION(Q46)).
+- `fixtures/errors.py`: `SceneError`.
+- `fixtures/library.py`: `scenes` (missing or unreadable → `STARTER`), `save_scenes`, `SCENES_FILE`.
+- `fixtures/__init__.py`: exports.
+- `core/cues.py`: `SPACE_KEY = 46`; `midi/key_map.py` asserts it is SPACE.
+- `docs/fixtures.md`: the tree, the event kind, a new §9 with the keyboard's slots and an example.
+- Tests:
+  - new `test_scenes.py` (68);
+  - `test_library.py` +4;
+  - `test_docs.py` +1 (the scenes example);
+  - `test_architecture.py` +1 (`fixtures/` uses only `core.cues`/`core.clock` from `pylzr.core`).
+
+Results (Task 15):
+- `pytest -q`: 1732 passed, three runs in a row (15.61 s, 15.54 s, 15.49 s). `ruff check .`: clean.
+  `tests/golden/` unchanged.
+- `git grep -i scene src/pylzr/app.py src/pylzr/gui` finds only an old comment: nothing plays scenes yet.
+- Regression table (plan §7.4, `scratchpad/regress15.py`): all 15 rows caught (exit 1, the named test failing).
+  Every file was restored byte for byte (`git diff --stat` identical before and after).
+- The doc's keyboard-slot table was checked against `key_map._KEYS`.
+- Manual check (plan §7.5, optional) **not run**.
+- No deviation from the plan. One small fix along the way: the plan's `KeyCue(17, 'w')` example names the wrong key
+  (slot 17 is `t`). The test uses `t`; the name isn't compared, so nothing else changes.
+
+**D3 planning step, committed as `2bc4fe8`:**
+- `PLAN.md`, rewritten: Tasks 15–21, D3's six migration steps (the GUI in two tasks). The D3 prep plan is in
+  `git show 1542541:PLAN.md`.
+- `docs/plans/task-15-scene-file.md`: the in-depth plan for Task 15 (`scenes.json`, +74 tests → 1732). Tasks 16–21
+  get theirs when they start.
+- `docs/design/d3-scenes.md`, brought up to date with D3 prep as built and with what reading the code turned up:
+  - the dual cue's key `L2H0D`;
+  - extras checked by form in the file and by kind in the player, so content can't trigger the emergency stop;
+  - `go(scene)` without a time;
+  - the player zeros channels that are no longer patched;
+  - `App` blacks the player out on leaving DMX mode and resets sound mode on entering it;
+  - "dark" written as `"blackout": true`, with a starter book (Q46, new);
+  - the questions renumbered Q40–Q45.
+- `docs/AUDIT.md`:
+  - P11, I3 and I10 give `7a4bbdb`, and I4 gives `4bd741f` (they said "commit pending review");
+  - plan change 4 (D3 prep first) is done;
+  - P4 points at Q45.
+- `ROADMAP.md`: D3 prep merged; D3 names its tasks. `safety-phase.md` Q15 points at Q45.
+
+To decide (questions in `docs/design/d3-scenes.md`):
+- **Q45:** decided 20 Dec 2026: an audio stall in DMX mode plays the quiet cue's scene (no new code). With no quiet
+  scene the look holds; with the starter book (Q46) it is a blackout.
+- Built as assumptions in Task 15: Q41 (all 79 cues; a dual cue falls back to its plain one), Q44 (no raw patterns),
+  Q46 (`"blackout": true`; the starter book maps the quiet cue and SPACE to Blackout). Q42 (a scene is a whole look)
+  was decided on 17 Dec 2026: keep modes, per scene, built in Task 16.
+- Later tasks: Q40 (fades in D3: Task 18), Q43 (the Scenes tab and the cue grid in the tester: Tasks 19–20).
+
+**Task 14 (the pull-model frame clock, I4) is committed as `4bd741f`** and merged with PR #21. Its plan:
+`da558bc` (`docs/plans/task-14-frame-clock.md`). Suite: 1658 passed (1621 + 37, as planned). With it, D3 prep is done.
 
 What changed (Task 14), as in the plan's §2:
 - New `core/clock.py` (pure): `FrameTime(seconds, frame, dt)`, `FrameClock` (`now` injectable; `seconds` never goes
@@ -364,9 +618,14 @@ Results (Task 3):
 
 ## Next task
 
-Review and commit Task 14. D3 prep is then done: merging `hayden/scenes-prep-refactors` is your call. Then D3
-(`docs/design/d3-scenes.md`): its Q6 (what an audio stall does in DMX mode once scenes drive the laser) must be
-decided before its playback step. Still open:
+Review Task 21's build and commit it. D3 is then done: merging `hayden/scenes` into `main` as v0.7.0 is your call
+(and a tag, if you want one). Then D4 (`docs/design/d4-dynamic-sound-mode.md`): benchmarks (I8) first.
+The D3 hardware check is still to be recorded (ROADMAP, Open checks): two Gruolins and a cue grid of four scenes,
+fades, the tester overriding, Blackout from the Cues tab and SPACE, a key mapped in the grid, the grid following
+sound mode.
+Still open from D3: Q41, Q43, Q44, Q46, Q47, Q48, Q49, Q50, each built as its assumption
+(`docs/design/d3-scenes.md`, Open questions).
+Still open from D3 prep:
 - Q29 and Q30 (Task 12, `docs/design/cue-abstraction.md`);
 - Q32–Q35 (Task 13, `docs/design/app-object.md`);
 - Q36–Q39 (Task 14, `docs/design/frame-clock.md`);

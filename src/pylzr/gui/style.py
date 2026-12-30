@@ -25,6 +25,12 @@ building blocks from gui/widgets.py over per-widget stylesheets:
     status          a muted one-line status label
     sound-mode      the big Sound Mode toggle (its dot is the button's on/off icon)
     toolbar-button  an icon-only button, outlined on hover, accent when checked (the gear)
+
+Cue cells (the tester's Cues tab) are plain dropdowns with marks, set with widgets.set_props():
+    mark            'keep' (accent text: the scene keeps, a change on top of the look) or 'inherited' (muted
+                    text: a dual cell playing its plain cell's scene)
+    quiet           'true': a dashed border (the quiet cue, which also plays on an audio stall)
+    playing         'true': a green border on a green tint (the cue playing now)
 """
 
 import sys
@@ -267,15 +273,15 @@ QSlider::sub-page:disabled, QSlider::add-page:vertical:disabled, QSlider::handle
     background: {t.DISABLED};
 }}
 
-QLineEdit, QSpinBox, QComboBox {{
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     background: {t.RAISED}; color: {t.TEXT};
     border: 1px solid {t.BORDER_STRONG}; border-radius: {t.RADIUS}px; padding: 2px 6px;
     selection-background-color: {t.ACCENT}; selection-color: {t.BG};
 }}
-QLineEdit, QSpinBox {{ font-family: "{t.MONO_FONT}"; }}
-QLineEdit:hover, QSpinBox:hover, QComboBox:hover,
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus {{ border-color: {t.ACCENT}; }}
-QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {t.DISABLED}; border-color: {t.BORDER}; }}
+QLineEdit, QSpinBox, QDoubleSpinBox {{ font-family: "{t.MONO_FONT}"; }}
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover,
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border-color: {t.ACCENT}; }}
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled {{ color: {t.DISABLED}; border-color: {t.BORDER}; }}
 QComboBox {{ padding: 3px 22px 3px 8px; }}
 QComboBox::drop-down {{
     subcontrol-origin: padding; subcontrol-position: center right; width: 20px; border: none;
@@ -365,6 +371,10 @@ QLabel[role="warning"] {{
 QLabel[role="detail"]  {{ color: {t.TEXT}; font-size: {t.SIZE_LABEL}px; background: transparent; }}
 QLabel[role="readout"][state="ignored"] {{ color: {t.WARN}; }}
 QComboBox[state="ignored"] {{ border-color: {t.WARN}; color: {t.WARN}; }}
+QComboBox[mark="keep"] {{ color: {t.ACCENT}; }}
+QComboBox[mark="inherited"] {{ color: {t.TEXT_MUTED}; }}
+QComboBox[quiet="true"] {{ border-style: dashed; }}
+QComboBox[playing="true"] {{ border-color: {t.OK}; background: {t.OK_TINT}; }}
 QLabel[role="problem"] {{ color: {t.WARN}; font-size: {t.SIZE_LABEL}px; background: transparent; }}
 QLabel[role="readout"] {{
     color: {t.TEXT}; font-family: "{t.MONO_FONT}"; font-size: {t.SIZE_LABEL}px; background: transparent;

@@ -1,7 +1,7 @@
 
 # PyLZR
 
-**Version:** 0.6.0
+**Version:** 0.7.0
 
 PyLZR is a Python-based sound-reactive DMX laser light controller, leveraging PyQt5 for the GUI, NumPy for FFT audio processing, MIDI output via `python-rtmidi`, and direct DMX output over Art-Net. In addition to manual control, PyLZR reacts in real-time to audio input, converting sound frequencies into commands that control DMX-compatible laser systems through third party lighting software over MIDI or straight to an Art-Net node.
 
@@ -14,6 +14,7 @@ PyLZR is a Python-based sound-reactive DMX laser light controller, leveraging Py
 - **Real-time MIDI output** to control DMX devices via virtual or hardware MIDI ports.
 - **Direct DMX output over Art-Net** to a network DMX node (e.g. Pknight CR011R), with a channel tester for exploring a fixture's channels. PyLZR finds the nodes on your network and shows whether yours is answering.
 - **Fixture profiles and patterns**: PyLZR knows what each of your laser's channels does (a profile in the Open Fixture Library format, plus a binding), so you can patch lasers at their addresses, try them attribute by attribute (size, colour, position, …), and tag their patterns by category and feel. Ships with the Gruolin RGB Beam (36ch).
+- **Scenes in DMX mode**: Sound Mode and the keyboard play named looks on every patched laser, with fades, and with no other lighting software. Make them, and choose which cue plays which, in the tester.
 - **Customizable spectral threshold sliders** to fine-tune audio responsiveness.
 - **Dual-mode functionality** for varied DMX outputs.
 
@@ -40,6 +41,7 @@ pylzr/
 │       ├── midi/            # MIDI output port + keyboard mapping
 │       ├── dmx/             # Art-Net packets, DMX universe, UDP sockets, node discovery, DMX output
 │       ├── fixtures/        # Profiles, bindings, patterns, patch and rendering (no GUI); shipped files in data/
+│       ├── show/            # The scene player: cues → looks → DMX frames (no GUI)
 │       ├── gui/             # Main window, panels, plots, the tester and its tabs, saved settings
 │       └── core/            # Config constants, logging, shared interfaces, output switch
 └── README.md
@@ -199,7 +201,7 @@ PyLZR ──Ethernet (Art-Net)──▶ Art-Net node ──DMX cable──▶ la
 
 Choose where PyLZR's cues go with **Control Mode** in Settings (⚙): **MIDI** (default, as above) or **DMX (Art-Net)**. Only one is active at a time. PyLZR sends DMX only while DMX is chosen; switching back to MIDI (or closing PyLZR) sends one blackout frame first, so the fixtures go dark rather than freezing on their last look.
 
-> In this version DMX mode sends what the **tester** sets (below). Sound Mode and keyboard cues don't drive DMX yet — scenes for that come in a later version. Use MIDI mode for shows in the meantime.
+In DMX mode, Sound Mode and the keyboard play **scenes** on your patched lasers (see [Scenes](#scenes) below).
 
 ### 1. Set up the node (Pknight CR011R)
 
@@ -239,7 +241,7 @@ Green means the node itself is answering; it doesn't check the cable from the no
 
 ### The tester
 
-With Control Mode on DMX, **Channel tester…** opens a window with three tabs: **Channels** (raw DMX values, below), and **Attributes** and **Patterns**, which work through your patched lasers (see [Fixtures and patterns](#fixtures-and-patterns)). Only the tab in front sends.
+With Control Mode on DMX, **Channel tester…** opens a window with five tabs: **Channels** (raw DMX values, below), and **Attributes**, **Patterns**, **Scenes** and **Cues**, which work through your patched lasers (see [Fixtures and patterns](#fixtures-and-patterns)). Only the tab in front sends (Scenes only while **Try** is on; Cues never does, so the show plays).
 
 **Channels** has a slider (and a box to type an exact value, 0–255) for each DMX channel. Choose the **start channel** and how many **channels** to show (up to 32). Values go out **live**: use it to find out what each of your fixture's channels does, e.g. which value ranges select which colour or pattern.
 
@@ -247,6 +249,28 @@ With Control Mode on DMX, **Channel tester…** opens a window with three tabs: 
 - Closing the window (or leaving DMX mode) releases the channels and resets every tab; it reopens at 0, with Power off.
 
 > ⚠️ **Laser safety:** a laser responds the moment a slider moves. Aim it safely (never at people or reflective surfaces) and keep it covered or off while you explore.
+
+### Scenes
+
+In DMX mode, Sound Mode and the keyboard play **scenes**: named looks kept in `scenes.json`, in your [fixtures folder](#your-fixtures-folder). Each cue (Sound Mode's LOW/HIGH pair, or a key) plays the scene mapped to it, on every patched laser; a cue with no scene leaves the look as it is. The console shows each change, e.g. `Scene: Red tunnel (L2H0)`.
+
+**Your first show:**
+1. Patch your lasers ([Patch your lasers](#patch-your-lasers)).
+2. Tag a few patterns ([the Patterns tab](#tag-patterns-the-patterns-tab)): scenes ask for patterns by tag.
+3. Make scenes ([the Scenes tab](#make-scenes-the-scenes-tab)).
+4. Map them to cues ([the Cues tab](#map-cues-the-cues-tab)): at least the quiet cell, and a few mode cells or keys.
+5. Close the tester, set Control Mode to DMX and turn Sound Mode on (Shift).
+
+- Make scenes in the tester's [Scenes tab](#make-scenes-the-scenes-tab), and choose which cue plays which in its [Cues tab](#map-cues-the-cues-tab); or write `scenes.json` by hand: the format and an example are in [docs/fixtures.md §9](docs/fixtures.md). PyLZR reads it at start and each time you open Settings (⚙), so the scene playing shows your edit as soon as you open Settings; what you save in the tester shows at once.
+- Without a `scenes.json`, PyLZR uses one scene, **Blackout**, on the quiet cue and SPACE. Your file replaces it, so map those cues yourself.
+- If the audio input stops (unplugged, or its driver stopped) while Sound Mode is on, Sound Mode sends its quiet cue (LOW 0 / HIGH 0), so the quiet cue's scene plays: dark by default, or a calm look if you map one.
+- Entering DMX mode starts dark; with Sound Mode on, the current cue's scene plays straight away. Leaving DMX mode blacks out, as before.
+- A scene's `fade` (seconds) glides its numbers (size, position, speeds) from the look on the laser; patterns, colours and power switch at the start. See [docs/fixtures.md §9](docs/fixtures.md).
+- The keyboard plays scenes only while Sound Mode is off, as in MIDI mode.
+- **Blackout** in the Cues tab darkens the show until the next cue: with Sound Mode on, the next mode change; with it off, the next key.
+- The tester's values win over the scene while a tab other than Scenes is in front (or Scenes with **Try** on); closing it brings the scene back.
+
+> ⚠️ **Laser safety:** a scene lights the lasers the moment its cue comes. Aim them safely before you switch to DMX mode with Sound Mode on.
 
 ### Troubleshooting
 
@@ -274,7 +298,7 @@ If the answers stay blocked, PyLZR still sends DMX normally; you just won't see 
 
 ## Fixtures and patterns
 
-PyLZR describes a laser in two files: a **profile**, which says what every DMX value of every channel does (in the [Open Fixture Library](https://open-fixture-library.org) format), and a **binding**, which maps PyLZR's *attributes* (size, colour, position, …) onto that profile and holds the laser's pattern tags. Together they're a **fixture type**. Scenes and shows (coming in later versions) are written in attributes only, so another laser needs only its own binding, not a new show. The **Gruolin RGB Beam (36ch)** ships with PyLZR.
+PyLZR describes a laser in two files: a **profile**, which says what every DMX value of every channel does (in the [Open Fixture Library](https://open-fixture-library.org) format), and a **binding**, which maps PyLZR's *attributes* (size, colour, position, …) onto that profile and holds the laser's pattern tags. Together they're a **fixture type**. Scenes (see [Scenes](#scenes)) and shows are written in attributes only, so another laser needs only its own binding, not a new show. The **Gruolin RGB Beam (36ch)** ships with PyLZR.
 
 ### Patch your lasers
 
@@ -304,7 +328,29 @@ Browsing on to an untagged pattern keeps the category and ratings in the form, s
 
 Tags belong to the fixture *type*: every Gruolin you patch shares them. They're saved as your own copy of the binding, which PyLZR updates never overwrite.
 
-> ⚠️ **Laser safety:** both tabs send the moment you change something. Aim the laser safely (never at people or reflective surfaces) before you start.
+### Make scenes: the Scenes tab
+
+A scene is a look for every patched laser, played by a cue (see [Scenes](#scenes)). **Channel tester…** → **Scenes**:
+
+1. Build the look in **Attributes** (only what you touch there goes into the scene). A pattern must be chosen **By category** or **By name**: tag it in **Patterns** first.
+2. In **Scenes**, click **New**, then **Capture**, **for every fixture** (one look on every laser) or **for this fixture only** (that laser's own settings, which win over every fixture's). Capture again from another laser to give it its own.
+3. The contents show what the scene sets, by fixture and layer. Select a setting, a layer or a fixture and click **Remove** to take it out.
+4. Choose what happens to what the scene doesn't set (**Keep**): **Whole look** (the laser's defaults), **Keep untouched layers**, or **Keep everything unset** (a change on top of the look playing, e.g. "all white").
+5. Give it a **Name** (or take the suggestion) and a **Fade** (seconds; **cut** is 0), and **Save**. Choose a scene in the list to change it, then **Save changes** (a new name renames it and keeps its cues), or **Delete** it (you're asked first; its cues then play nothing).
+
+**Try** shows the scene on the lasers as its cue would, over the look playing (a cut; fades play from cues). With Try off, the tab sends nothing and the show plays. **Won't play here** lists what your patch can't use. The scene playing now is in bold in the list.
+
+### Map cues: the Cues tab
+
+**Channel tester…** → **Cues** chooses which cue plays which scene. Each cell is a dropdown: pick a scene, or **—** for none. A change is saved to `scenes.json` at once, and plays the next time its cue comes.
+
+- **Sound Mode**: a cell per LOW × HIGH mode. **Dual** shows the cues Sound Mode sends while dual mode is on instead; one with no scene of its own plays its plain cell's, shown greyed in brackets. The quiet cell (LOW 0 × HIGH 0, dashed) also plays when the audio input stops, and has no dual version.
+- **Keys**: a cell per keyboard key, in order. Keys play while Sound Mode is off.
+- A cell in blue plays a scene that keeps what it doesn't set (a change on top of the look playing).
+- The line at the top says what's playing (e.g. `Playing: Red tunnel (L2H0)`), and the cue playing is outlined in green, live. The tab never sends values, so you watch the show while you map it.
+- **Blackout** darkens the show until the next cue.
+
+> ⚠️ **Laser safety:** these tabs send the moment you change something (Scenes while Try is on). Aim the laser safely (never at people or reflective surfaces) before you start.
 
 ### Your fixtures folder
 
@@ -312,6 +358,7 @@ PyLZR keeps your fixture files in a `fixtures` folder next to its settings: `%AP
 
 - `patch.json`: your patched lasers.
 - `vocabulary.json`: the categories and scales you've added.
+- `scenes.json`: your scenes, and which cue plays which.
 - `bindings/…`: your copy of a binding, made the first time you tag a pattern. It's used instead of the shipped one.
 - `profiles/…`: profiles for other lasers. Download one from the Open Fixture Library, then write a binding for it.
 
@@ -333,14 +380,14 @@ PyLZR requires:
 ## Usage Instructions
 
 - **GUI Sliders:** Adjust spectral frequency cutoff thresholds directly within the GUI.
-- **Sound Mode Toggle:** Activate or deactivate MIDI note triggering based on audio analysis via [SHIFT]. Turning it on sends the cue for the current audio straight away. Sound Mode always starts off.
-- **Keyboard Controls:** Interact using defined keyboard mappings for MIDI note outputs. Holding a key sends its note once.
-- **Saved Settings:** Cutoffs, averaging rate, gain, input device, MIDI port, FFT window, smoothing, log level, Control Mode and the DMX node (IP, Net/SubNet/Universe) are remembered between launches. Use **Reset to defaults** in Settings (⚙) to start over. They're stored in `PyLZR/PyLZR.ini` in your user config folder (`%APPDATA%` on Windows, `~/.config` on macOS/Linux). Your patch, pattern tags and categories are kept in a `fixtures` folder next to it (see [Your fixtures folder](#your-fixtures-folder)).
+- **Sound Mode Toggle:** Activate or deactivate cue triggering based on audio analysis via [SHIFT]: MIDI notes, or scenes in DMX mode. Turning it on sends the cue for the current audio straight away. Sound Mode always starts off.
+- **Keyboard Controls:** Each mapped key sends a cue: a MIDI note, or its scene in DMX mode. Holding a key sends it once.
+- **Saved Settings:** Cutoffs, averaging rate, gain, input device, MIDI port, FFT window, smoothing, log level, Control Mode and the DMX node (IP, Net/SubNet/Universe) are remembered between launches. Use **Reset to defaults** in Settings (⚙) to start over. They're stored in `PyLZR/PyLZR.ini` in your user config folder (`%APPDATA%` on Windows, `~/.config` on macOS/Linux). Your patch, pattern tags, categories and scenes are kept in a `fixtures` folder next to it (see [Your fixtures folder](#your-fixtures-folder)).
 - **New audio inputs:** Plugged in a microphone or interface after starting PyLZR? Click **↻** next to the input device in Settings to rescan. Audio pauses for a moment. If the input stops (unplugged, or its driver stops), PyLZR says so in the console after 2 s, the Audio In dot in Settings turns red and Sound Mode goes to its quiet cue. Plug it back in and click **↻**.
 - **No microphone?** PyLZR starts without an input device: Settings shows "No input device" and the console says why. Keyboard cues, MIDI and DMX work as usual. Plug one in (or free it from the program using it), then click **↻** or choose it in the Device list.
 - **Spectrum:** Plotted against true frequencies. Yellow = low band (0–172 Hz, drives LOW), blue = mid, magenta = high band (5.5–11 kHz, drives HIGH), grey = 11–22 kHz (shown only).
 - **Performance → Overflow:** Counts audio chunks lost because the computer couldn't keep up. It should stay at 0.
-- **Performance → DMX Late:** Counts DMX frames sent late since DMX mode started, because working out the look took longer than 10 ms. It should stay at 0 (and does until scenes arrive in v0.7.0).
+- **Performance → DMX Late:** Counts DMX frames sent late since DMX mode started, because working out the look took longer than 10 ms. It should stay at 0, fades included.
 
 ## Development and Contribution
 
@@ -385,11 +432,11 @@ PyLZR is a continuous work in progress. Recent version have:
 - added saved settings, a spectrum plotted at true frequencies, and audio capture that no longer drops sound when the window is busy
 - taken the first step towards standalone DMX: PyLZR can now send DMX straight to an Art-Net node, with a channel tester for exploring a fixture's channels.
 - added fixture profiles (in the Open Fixture Library format): PyLZR now knows what each of a laser's channels does, so you can patch lasers, drive them by attribute, and tag their patterns by category and feel.
+- added scenes: in DMX mode, Sound Mode and the keyboard now play named looks on the lasers directly, with fades, made and mapped to cues in the tester
 
 For shows, I still recommend MIDI mode for now: map PyLZR's MIDI notes to scenes in software that works as a MIDI-controlled lighting desk (such as SoundSwitch and its "static looks").
 
-DMX mode can't play scenes yet. That is what I'm working on next in development (roughly in this order):
-- **Scenes**: Sound Mode and keyboard cues driving DMX directly, with no other lighting software needed
+What I'm working on next in development (roughly in this order):
 - **A more dynamic sound-reactive mode**: small changes in the music smoothly nudge things like speed, size or position, while big changes switch scenes
 - **Timecoded shows**: program looks against an audio file (or import them from a DAW) and play them back
 - **Machine learning**: training PyLZR on those shows so its live, sound-reactive output reacts the way I would program it by hand

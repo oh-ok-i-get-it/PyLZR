@@ -3,7 +3,7 @@ from collections.abc import Callable
 from PyQt5.QtCore import Qt
 
 from ..core.app_logger import Tone, get_logger
-from ..core.cues import KEY_COUNT, KeyCue
+from ..core.cues import KEY_COUNT, SPACE_KEY, KeyCue
 from ..core.protocols import CueOutput
 
 log = get_logger('keys')
@@ -29,6 +29,10 @@ _KEYS = [
 ]
 
 assert len(_KEYS) == KEY_COUNT
+assert _KEYS[SPACE_KEY][1] == 'SPACE'
+
+# The keys' names in cue order: KEY_NAMES[i] is KeyCue(i)'s key (the tester's Cues tab labels its keys with them)
+KEY_NAMES: tuple[str, ...] = tuple(name for _key, name in _KEYS)
 
 # Qt key code -> (index, display name)
 _KEY_INDEX = {int(key): (i, name) for i, (key, name) in enumerate(_KEYS)}

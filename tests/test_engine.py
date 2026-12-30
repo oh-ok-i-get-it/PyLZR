@@ -175,6 +175,28 @@ def test_turning_sound_mode_on_before_any_audio_sends_nothing(engine):
     assert engine.output.notes == []
 
 
+def test_resend_cue_sends_the_current_cue_again(engine):
+    modes = []
+    engine.modes_updated.connect(lambda *m: modes.append(m))
+    feed(engine, tone_chunks(20, (80, 400)))
+    engine.set_sound_mode(True)
+    assert engine.output.notes == [82]
+    shown = len(modes)
+    assert engine.resend_cue()
+    assert engine.output.notes == [82, 82]            # the mode hasn't changed: sent anyway
+    assert len(modes) == shown + 1
+
+
+def test_resend_cue_sends_nothing_with_sound_mode_off_or_before_audio(engine):
+    assert not engine.resend_cue()                    # off, no audio
+    engine.set_sound_mode(True)
+    assert not engine.resend_cue()                    # on, no audio yet
+    engine.set_sound_mode(False)
+    feed(engine, tone_chunks(20, (80, 400)))
+    assert not engine.resend_cue()                    # off, after a window
+    assert engine.output.notes == []
+
+
 def test_cue_logic_runs_before_display_redraws(engine):
     """Same thread, same values, less time before the cue (audit P7): the FFT is queued before the
     waveform is drawn, and the cue (modes_updated) is out before the spectrum plot is redrawn."""
@@ -295,6 +317,17 @@ def test_turning_sound_mode_on_during_a_stall_sends_the_quiet_cue(stalls):
     stall(eng, eng.clock)
     eng.set_sound_mode(True)
     assert eng.output.notes == [106]
+    assert eng.modes[-1][:2] == (0, 0)
+
+
+def test_resend_cue_during_a_stall_sends_the_quiet_cue(stalls):
+    eng = stalls
+    eng.set_sound_mode(True)
+    feed(eng, tone_chunks(20, (80, 400)))
+    stall(eng, eng.clock)
+    assert eng.output.notes == [82, 106]
+    assert eng.resend_cue()
+    assert eng.output.notes == [82, 106, 106]
     assert eng.modes[-1][:2] == (0, 0)
 
 

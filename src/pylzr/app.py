@@ -12,10 +12,11 @@ from .core.output_switch import OutputSwitch
 from .core.safety import EmergencyStop
 from .dmx import DMXOutput, NodeDiscovery, PortAddress, node_choices
 from .engine import AudioEngine
-from .fixtures import Binding, FixtureLibrary, Patch, Vocabulary
-from .fixtures.library import VOCABULARY_FILE
+from .fixtures import Binding, FixtureLibrary, Patch, SceneBook, Vocabulary
+from .fixtures.library import SCENES_FILE, VOCABULARY_FILE
 from .gui.settings_store import DEFAULTS, SettingsStore
 from .midi import BLACKOUT_NOTE, KeyboardMapper, MIDIOutput
+from .show import ScenePlayer
 
 log = get_logger('app')
 
@@ -51,7 +52,9 @@ class App(QObject):
 
     Cues from sound mode and the keyboard go through an OutputSwitch to the
     output chosen by Control Mode: MIDI, or DMX (Art-Net). The DMX output
-    only sends while DMX is chosen.
+    only sends while DMX is chosen. In DMX mode the scene player (`player`)
+    turns cues into looks through scenes.json, and DMX pulls its frames;
+    scene_changed says when the cue and scene playing change (playing()).
 
     On an unhandled exception the emergency stop (`safety`, made by main())
     blacks out DMX and, in MIDI mode, sends all notes off and, once per MIDI
@@ -67,6 +70,7 @@ class App(QObject):
     fixtures_changed      = pyqtSignal()                 # library reloaded or a file saved: re-read types/patch/problems
     settings_applied      = pyqtSignal(dict)             # start()/reset_settings(): the APP_KEYS values now in force
     nodes_found           = pyqtSignal(list)             # [NodeChoice] when a search ends
+    scene_changed         = pyqtSignal(str, str)         # the cue key and the scene playing ('' for none): see playing()
 
     def __init__(self, store: SettingsStore | None = None, safety: EmergencyStop | None = None):
         super().__init__()
@@ -97,6 +101,15 @@ class App(QObject):
                                   PortAddress(*self.store.get('dmx/port_address')), parent=self,
                                   discovery=self.discovery)
         self.output   = OutputSwitch({'MIDI': self.midi_out, 'DMX': self.dmx_out}, CONTROL_MODES[0])
+
+        # The scene player (D3): DMX mode plays scenes. Cues reach it through DMX's cue handler (only while DMX
+        # sends), and DMX pulls its frame on every tick (docs/design/d3-scenes.md). `rig` is built once per fixtures
+        # refresh: the player, the Fixtures list and the tester share it (I10)
+        self.rig = self.library.rig()
+        self.player = ScenePlayer(self.rig, self.library.scenes)
+        self.dmx_out.set_frame_source(self.player.frame)
+        self.dmx_out.set_cue_handler(self._play_cue)
+        self._playing = ('', '')                         # the (cue key, scene name) scene_changed last said
         self.discovery.search_finished.connect(self._on_search_finished)
 
         # Emergency stop: on an unhandled exception, DMX goes dark first, then SoundSwitch gets all notes off and,
@@ -197,7 +210,9 @@ class App(QObject):
 
     def _apply_control_mode(self, mode: str) -> bool:
         """Route cues to `mode`'s output. DMX sends only while chosen; leaving
-        it clears the channel tester's values and blacks the fixtures out."""
+        it clears the channel tester's values and blacks the fixtures out (and
+        the scene player, so DMX always starts dark, even after an emergency
+        stop). Entering it with sound mode on sends the current cue again."""
         if mode == self.output.active:
             return False
         if mode == 'MIDI':
@@ -209,9 +224,13 @@ class App(QObject):
         else:
             self.dmx_out.clear_test_values()
             self.dmx_out.stop()
+            self.player.blackout()                # the next start() sends dark first: the old look never flashes up
+            self._scene_changed()
         self.discovery.set_watching(mode == 'DMX')   # the output asks its node only in DMX mode (P11)
         log.info(f'Control mode: {mode}', extra={'tone': Tone.MUTED})
         self.control_mode_changed.emit(mode)
+        if mode == 'DMX':
+            self.engine.resend_cue()              # after start(): with sound mode on, the current cue's scene plays now
         return True
 
     def reset_settings(self):
@@ -326,6 +345,34 @@ class App(QObject):
         if self._apply_fft_window(name):
             self.store.set('analysis/fft_window', name)
 
+    def scene_blackout(self):
+        """In DMX mode, dark from the next frame until the next cue plays a
+        scene (ASSUMPTION(Q50)); in MIDI mode, nothing."""
+        if self.output.active != 'DMX':
+            return
+        self.player.blackout()
+        log.info('Scene: blackout', extra={'tone': Tone.MODE})
+        self._scene_changed()
+
+    def playing(self) -> tuple[str, str]:
+        """(the key of the cue that started the scene playing, its name):
+        ('', '') when dark, '' for the cue when it wasn't started by one."""
+        player = self.player
+        return player.cue or '', player.current.name if player.current is not None else ''
+
+    def _play_cue(self, cue):
+        """DMX's cue handler: the player plays the cue, then the view hears
+        of it if the cue or scene playing changed."""
+        self.player.on_cue(cue)
+        self._scene_changed()
+
+    def _scene_changed(self):
+        """scene_changed, if playing() differs from what it last said."""
+        now = self.playing()
+        if now != self._playing:
+            self._playing = now
+            self.scene_changed.emit(*now)
+
     def set_test_values(self, start: int, values: Sequence[int]):
         self.dmx_out.set_test_values(start, values)
 
@@ -342,11 +389,17 @@ class App(QObject):
         self._fixtures_changed()
 
     def _fixtures_changed(self):
-        """Log file problems not logged before, then tell the view."""
+        """Log file problems not logged before, build the rig (`rig`, one per
+        refresh, I10), give the scene player it and the book, then tell the
+        view."""
         for problem in map(str, self.library.problems):
             if problem not in self._logged_fixture_problems:
                 self._logged_fixture_problems.add(problem)
                 log.warning(f'Fixtures: {problem}')
+        self.rig = self.library.rig()
+        self.player.set_rig(self.rig)
+        self.player.set_book(self.library.scenes)
+        self._scene_changed()                       # a scene deleted or renamed while playing holds: no change
         self.fixtures_changed.emit()
 
     def save_patch(self, patch: Patch):
@@ -380,10 +433,23 @@ class App(QObject):
         self._fixtures_changed()
         return None
 
+    def save_scenes(self, book: SceneBook, change: str) -> str | None:
+        """The Scenes tab edited the book: save scenes.json, then give the
+        player and the view the new book. Returns the reason if it couldn't
+        be saved (logged; the old book stays)."""
+        path = self.library.folder / SCENES_FILE
+        try:
+            self.library.save_scenes(book)
+        except (OSError, RuntimeError) as e:
+            return self._save_failed(path, e, 'Scenes')
+        log.info(f'Scenes: {change}, saved to {path}')
+        self._fixtures_changed()
+        return None
+
     @staticmethod
-    def _save_failed(path, error: Exception) -> str:
+    def _save_failed(path, error: Exception, what: str = 'Patterns') -> str:
         reason = (error.strerror or str(error)) if isinstance(error, OSError) else str(error)
-        log.error(f"Patterns: couldn't save {path} ({reason})")
+        log.error(f"{what}: couldn't save {path} ({reason})")
         return reason
 
     # ------------------------------------------------------------------

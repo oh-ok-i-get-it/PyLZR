@@ -148,13 +148,26 @@ class AudioEngine(QObject):
             log.info('Sound mode: OFF', extra={'tone': Tone.OFF})
             return
         log.info('Sound mode: ON', extra={'tone': Tone.ON})
-        sm.reset()
+        self.resend_cue()
+
+    def resend_cue(self) -> bool:
+        """With sound mode on, send the cue for the current audio now, even
+        if the mode hasn't changed: the quiet cue during a stall, else the
+        last window's. For an output that hasn't had it (entering DMX mode).
+        Nothing with sound mode off or before any audio. True if a cue went
+        out."""
+        sm = self.sound_mode
+        if not sm.enabled:
+            return False
+        sm.reset()                                  # before any audio: the first window sends
         if self._stall.stalled:                     # no audio: the quiet cue, never the last one from before the stall
             sm.go_quiet()
-            self.modes_updated.emit(sm.low_mode, sm.high_mode, sm.dm_mode_label, sm.dm_countdown)
         elif self._last_averages is not None:
             sm.check_mode(*self._last_averages)
-            self.modes_updated.emit(sm.low_mode, sm.high_mode, sm.dm_mode_label, sm.dm_countdown)
+        else:
+            return False
+        self.modes_updated.emit(sm.low_mode, sm.high_mode, sm.dm_mode_label, sm.dm_countdown)
+        return True
 
     def toggle_sound_mode(self) -> bool:
         self.set_sound_mode(not self.sound_mode.enabled)
@@ -258,8 +271,9 @@ class AudioEngine(QObject):
     def _on_stalled(self):
         """No audio for STALL_TIMEOUT_S. Design Q15: the quiet cue, as for
         silence, not the emergency stop: the stall ends by itself when audio
-        returns, and DMX content doesn't follow cues yet. The cue goes first,
-        then the displays and the log (as in _on_spectrum)."""
+        returns. In DMX mode the quiet cue plays its scene (d3-scenes.md
+        Q45). The cue goes first, then the displays and the log (as in
+        _on_spectrum)."""
         self._last_averages = None                # turning sound mode on now must not resend the cue from before
         self.analyzer.reset()                     # the next window is new audio only
         sm = self.sound_mode

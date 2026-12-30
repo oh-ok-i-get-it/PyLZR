@@ -3,7 +3,7 @@
 The phases, in order, with what each one adds and what it rests on. Design notes for the bigger pieces are in
 `docs/design/`; the current step-by-step work plan is `PLAN.md`. Written 13 Nov 2026 from the D2 plan, the audit
 (12 Nov 2026, `docs/AUDIT.md`, which tracks every item's decision) and the decisions below. Updated 8 Dec 2026, when
-D2 and D2.5 were finished (v0.6.0).
+D2 and D2.5 were finished (v0.6.0), and 28 Dec 2026, when D3 was finished (v0.7.0).
 
 ## Done
 
@@ -15,28 +15,18 @@ D2 and D2.5 were finished (v0.6.0).
 | D2 (components 0–12) | v0.6.0 | The pure `pylzr/fixtures/` package (attributes, vocabulary, OFL profiles, mappings, patterns, bindings, renderer, patch/Rig, library), the shipped Gruolin profile + binding, Fixtures list in Settings, the tester in tabs, the Attributes tab, the Patterns tab (`docs/design/d2-patterns-tab.md`), the README section and `docs/fixtures.md` |
 | D2.5 | v0.6.0 | Fail-safe output (`docs/design/safety-phase.md`): blackout before anything that can block on exit (P2), sent three times (P3), an exception hook with an emergency stop (P1), debounced settings writes (P5), cue logic before display redraws (P7), an audio stall gives a warning and the quiet cue (P4), starting without an input device (P6) |
 | GUI restyle, wireframe pass, finishing touches | v0.6.0 | Theme tokens, style roles, reusable widgets, bundled fonts and icons, plot polish |
+| D3 prep | v0.7.0 | Cues instead of MIDI note numbers (I2, `docs/design/cue-abstraction.md`), the non-GUI app object (I3 with I10 and P11, `docs/design/app-object.md`), the pull-model frame clock (I4, `docs/design/frame-clock.md`); merged as PR #21 |
+| D3 | v0.7.0 | Scenes (`docs/design/d3-scenes.md`): `scenes.json` (named looks in attributes, for every fixture or one, a cue→scene map, the starter book), the scene player (keep modes, fades, the frame source), DMX mode playing scenes from sound mode and the keyboard (an audio stall plays the quiet cue's scene), the tester's Scenes and Cues tabs, Blackout |
 
 ### Open checks (hardware, yours)
 - **D2.5:** close PyLZR while the Gruolin is lit; pull the node's cable, then plug it back. Note what the CR011R does
   without DMX (holds the last frame, or goes dark) in the README's DMX section.
 - **D2 component 11:** tag three patterns in two categories, restart, and see them in the Attributes tab and on the
   laser (`PLAN.md`, Task 9).
+- **D3:** two Gruolins and a cue grid of four scenes; fades look right; the tester still overrides; Blackout from the
+  Cues tab and from SPACE; map a key in the Cues tab and press it; watch the grid follow sound mode (Tasks 17–20).
 
 ## Next
-
-### D3 prep: three refactors with no behaviour change (done)
-1. **Cues instead of MIDI note numbers** — `docs/design/cue-abstraction.md`; PLAN Task 12 (done). Sound mode and the
-   keyboard emit a `Cue`; the MIDI output keeps the note table; the DMX output gets a cue→scene hook.
-2. **A non-GUI app object** — `docs/design/app-object.md`; PLAN Task 13 (done). Owns the subsystems and their wiring;
-   `MainWindow` becomes a view. Enables headless use and scene tests without a window. Audit I10 (build
-   `library.rig()` once per fixtures refresh) folds in here.
-3. **A pull-model frame clock** — `docs/design/frame-clock.md`; PLAN Task 14 (done). `DMXOutput` asks a frame source for the
-   base layer on every tick, with one monotonic clock for animation and output.
-
-### D3: scenes → v0.7.0 — `docs/design/d3-scenes.md`
-Named looks written in attributes (per fixture or for every fixture), a cue→scene map, playback through the frame
-source, sound mode and the keyboard driving DMX with no other lighting software. Mirroring/targeting several
-fixtures. The `blackout` event.
 
 ### D4: dynamic sound mode → v0.8.0 — `docs/design/d4-dynamic-sound-mode.md`
 First, benchmarks behind `PYLZR_BENCH=1` (audit I8), so the next two are measured. Then the analysis worker thread
@@ -85,7 +75,7 @@ Small audit items with no phase of their own (`docs/AUDIT.md` has the details):
 | Layers | `a`, `b`, … by channel offset; whole-fixture attributes (power, blackout) never shift |
 | Safety rules | Every value a mapping can send lies on a described segment; never Maintenance; NoFunction only for off values; testers use the override layer only |
 | Data files | Versioned JSON, strict loading with exact places in errors, atomic stable saves, user files never overwritten by updates |
-| Folders | Shipped files in the package; yours in `<config>/PyLZR/fixtures/` next to `PyLZR.ini`; `patch.json`, `vocabulary.json`, later `scenes.json` and shows there too |
+| Folders | Shipped files in the package; yours in `<config>/PyLZR/fixtures/` next to `PyLZR.ini`; `patch.json`, `vocabulary.json`, `scenes.json` there too, and later shows |
 | Pattern tags | Category + named scales at 5 levels stored as 0.2–1.0; starter lists plus yours |
 | Output while unattended | Any abnormal exit tries to black out first; blackout frames are repeated; audio that stops gives the quiet cue, not a held look; the GUI never sits between audio and cues once D4 lands |
 | Toolkit | PyQt5 until the PyQt6 spike decides otherwise, before D6 |
