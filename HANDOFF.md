@@ -2,11 +2,37 @@
 
 ## Current state
 
-Branch `hayden/scenes`, from `main` at `1542541`. That is PR #21 merged: `hayden/scenes-prep-refactors` (D3 prep,
-Tasks 12–14). Suite at the start: **1658 passed** (checked 15 Dec 2026). The D3 plan was committed as `2bc4fe8`.
+Branch `hayden/dyanmic-sound-mode`, from `main` at `5c6f8d2`. That is PR #22 merged: `hayden/scenes` (D3, Tasks
+15–21, v0.7.0). Suite at the start: **1914 passed** (the count Task 21 ended on).
 
-**Task 21 (docs and v0.7.0) is built, not committed yet. With it D3 is done: the branch is v0.7.0.** Plan
-(committed as `022e79e`): `docs/plans/task-21-docs-v070.md`. Suite: **1914 passed** (1913 + 1, as planned).
+**D4 planning step, not committed yet** (29 Dec 2026):
+- `PLAN.md`, rewritten: Tasks 22–28, one per migration step of `docs/design/d4-dynamic-sound-mode.md` (benchmarks,
+  the worker, the hop and features, modulations in the file, playing them, their table, docs and v0.8.0). The D3
+  plan is in `git show 5c6f8d2:PLAN.md`.
+- `docs/plans/task-22-benchmarks.md`: the in-depth plan for Task 22 (benchmarks behind `PYLZR_BENCH=1`, audit I8;
+  +5 tests → 1919). Tasks 23–28 get theirs when they start.
+- `docs/design/d4-dynamic-sound-mode.md`, brought up to date with D3 as built:
+  - a table of every call into the engine from another object (`App`, `KeyboardMapper`, `MainWindow`, DMX's cue
+    handler), and what each becomes once the worker owns sound mode (Task 23);
+  - DMX cues reach the scene player on the GUI thread, queued by `App` (the player stays single-threaded);
+  - `ScenePlayer.frame` returns None while nothing changes: with modulations it renders every frame;
+  - the modulation table goes in the tester's Scenes tab, not Settings (Q57, new);
+  - the benches go in `tests/bench/`, not `tests/bench_*.py` (any shell can run the folder);
+  - migration steps 0–6 name Tasks 22–28, with current line references;
+  - the questions renumbered Q51–Q55 (Q54, the stall, decided in D2.5), and Q56 (when a bench fails) new.
+- `ROADMAP.md`: D4 names its tasks. `docs/AUDIT.md`: I1, I7, I8 and P8 point at their PLAN tasks; P4 cites Q54.
+- Tried while planning (scratchpad, not kept): chunk-to-cue latency through today's engine is 0.51 ms median with
+  the GUI idle and 16.7 ms median (41 ms p95) with the GUI thread busy 40 ms in every 50. That gap is what Task 23
+  removes, and what Task 22's latency bench measures.
+
+To decide (questions in `docs/design/d4-dynamic-sound-mode.md`):
+- Before Task 24: Q51 (hop 1024 or 512), Q52 (the feature set), Q55 (`count_rate` in hops or seconds).
+- Before Task 25: Q53 (modulations per scene or global).
+- Before Task 27: Q57 (where the modulation table lives).
+- Built as an assumption in Task 22: Q56 (a bench fails only past a ceiling).
+
+**Task 21 (docs and v0.7.0) is committed as `f1be354` and merged (PR #22, `5c6f8d2`). With it D3 is done: v0.7.0.**
+Plan (committed as `022e79e`): `docs/plans/task-21-docs-v070.md`. Suite: **1914 passed** (1913 + 1, as planned).
 - README: version 0.7.0; a "Scenes in DMX mode" Features bullet; `show/` in Project Structure; a "Your first show"
   list at the top of the Scenes part (patch, tag, make scenes, map cues, Sound Mode on in DMX mode), linking the
   sections; the Usage lines for Sound Mode, keys, Saved Settings and DMX Late; Creator's Commentary under Q28's rule
@@ -618,8 +644,8 @@ Results (Task 3):
 
 ## Next task
 
-Review Task 21's build and commit it. D3 is then done: merging `hayden/scenes` into `main` as v0.7.0 is your call
-(and a tag, if you want one). Then D4 (`docs/design/d4-dynamic-sound-mode.md`): benchmarks (I8) first.
+Review the D4 planning step (`PLAN.md`, `docs/plans/task-22-benchmarks.md`, the design note) and commit it; then
+build Task 22, benchmarks (I8). Decide Q51, Q52 and Q55 before Task 24.
 The D3 hardware check is still to be recorded (ROADMAP, Open checks): two Gruolins and a cue grid of four scenes,
 fades, the tester overriding, Blackout from the Cues tab and SPACE, a key mapped in the grid, the grid following
 sound mode.

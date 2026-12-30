@@ -32,7 +32,9 @@ D2 and D2.5 were finished (v0.6.0), and 28 Dec 2026, when D3 was finished (v0.7.
 First, benchmarks behind `PYLZR_BENCH=1` (audit I8), so the next two are measured. Then the analysis worker thread
 (audit I1, with the chunk-queue bound, audit P8, and the audio-stall check moved onto it) and a 1024-sample hop with a
 2048-sample window (audit I7). Then per-hop features (band energies, level, onsets) that nudge attributes such as
-speed, size or position within a scene, while big changes still switch scenes.
+speed, size or position within a scene, while big changes still switch scenes. `PLAN.md` Tasks 22–28: benchmarks
+(22), the worker (23), the hop and features (24), modulations in `scenes.json` (25), playing them (26), their table in
+the tester's Scenes tab (27), docs and v0.8.0 (28).
 
 ### PyQt6 spike (before D6)
 A branch that builds the app on PyQt6: enum namespaces, `exec()`, pyqtgraph on Qt6, the stylesheet and `set_role`
